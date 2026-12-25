@@ -1,22 +1,34 @@
 package com.maxim.accessterminal;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.DialogInterface;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
+import android.text.InputType;
 import android.view.KeyEvent;
 import android.view.View;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
+import java.io.Reader;
 import java.io.Writer;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Locale;
 
 public class MainActivity extends Activity {
 
@@ -30,11 +42,11 @@ public class MainActivity extends Activity {
     private StringBuilder buffer = new StringBuilder();
     private int cursor = 0;
     private boolean englishLayout = true;
+    private String fileName = "UNTITLED.TXT";
 
     private Handler handler = new Handler();
     private File folder;
 
-    // 0 = GREEN (P1), 1 = AMBER (P3), 2 = WHITE (P4)
     private int palette = 0;
 
     private int screen = 0;
@@ -185,7 +197,7 @@ public class MainActivity extends Activity {
                 new String[]{"F1 NEW", "F2 OPEN", "F3 SETUP", "F4 EXIT"},
                 new Runnable[]{
                         new Runnable() { public void run() { newFile(); } },
-                        new Runnable() { public void run() { /* open placeholder */ } },
+                        new Runnable() { public void run() { openFileDialog(); } },
                         new Runnable() { public void run() { showSettings(); } },
                         new Runnable() { public void run() { finish(); } }
                 });
@@ -260,6 +272,7 @@ public class MainActivity extends Activity {
     private void newFile() {
         buffer.setLength(0);
         cursor = 0;
+        fileName = "UNTITLED.TXT";
         showEditor();
     }
 
@@ -268,7 +281,7 @@ public class MainActivity extends Activity {
 
         startPage();
 
-        fileLabel = makeText("FILE: UNTITLED.TXT    POS: " + cursor, 11, dimColor());
+        fileLabel = makeText("FILE: " + fileName + "    POS: " + cursor, 11, dimColor());
         fileLabel.setBackgroundColor(barColor());
         root.addView(fileLabel, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 24));
@@ -297,8 +310,8 @@ public class MainActivity extends Activity {
         addCommandBar(
                 new String[]{"F1 SAVE", "F2 OPEN", "F3 NEW", "F4 EN", "F5 UA", "F6 EXIT"},
                 new Runnable[]{
-                        new Runnable() { public void run() { /* save placeholder */ } },
-                        new Runnable() { public void run() { /* open placeholder */ } },
+                        new Runnable() { public void run() { saveAsDialog(); } },
+                        new Runnable() { public void run() { openFileDialog(); } },
                         new Runnable() { public void run() { newFile(); } },
                         new Runnable() { public void run() { englishLayout = true; refreshDisplay(); } },
                         new Runnable() { public void run() { englishLayout = false; refreshDisplay(); } },
@@ -320,7 +333,7 @@ public class MainActivity extends Activity {
         display.setText(before + "█" + after);
 
         if (fileLabel != null) {
-            fileLabel.setText("FILE: UNTITLED.TXT    POS: " + cursor);
+            fileLabel.setText("FILE: " + fileName + "    POS: " + cursor);
         }
 
         if (statusBar != null) {
@@ -362,6 +375,139 @@ public class MainActivity extends Activity {
         }
     };
 
+    // ------------------------------------------------------------------
+    // Файлові операції
+    // ------------------------------------------------------------------
+
+    private void ensureFolder() throws IOException {
+        if (!folder.exists() && !folder.mkdirs()) {
+            throw new IOException("Cannot create storage folder");
+        }
+    }
+
+    private void writeFile(String name, String content) throws IOException {
+        ensureFolder();
+        File target = new File(folder, name);
+        File temp = new File(folder, name + ".tmp");
+        Writer w = new OutputStreamWriter(new FileOutputStream(temp), "UTF-8");
+        try {
+            w.write(content);
+        } finally {
+            w.close();
+        }
+        if (target.exists() && !target.delete()) {
+            throw new IOException("Cannot replace file");
+        }
+        if (!temp.renameTo(target)) {
+            throw new IOException("Cannot finalize file");
+        }
+    }
+
+    private String readFile(String name) throws IOException {
+        Reader in = new InputStreamReader(new FileInputStream(new File(folder, name)), "UTF-8");
+        StringBuilder sb = new StringBuilder();
+        char[] buf = new char[4096];
+        int n;
+        try {
+            while ((n = in.read(buf)) != -1) {
+                sb.append(buf, 0, n);
+            }
+        } finally {
+            in.close();
+        }
+        return sb.toString();
+    }
+
+    private String sanitize(String name) {
+        name = name.trim().replaceAll("[^a-zA-Z0-9 _.-]", "_");
+        if (name.length() == 0) name = "UNTITLED";
+        if (name.startsWith(".")) name = "_" + name;
+        if (!name.toLowerCase(Locale.US).endsWith(".txt")) name += ".txt";
+        return name;
+    }
+
+    private void saveAsDialog() {
+        final EditText nameField = new EditText(this);
+        nameField.setSingleLine(true);
+        nameField.setText(fileName);
+        nameField.setTypeface(Typeface.MONOSPACE);
+        nameField.setTextColor(primaryColor());
+
+        new AlertDialog.Builder(this)
+                .setTitle("SAVE TXT")
+                .setView(nameField)
+                .setPositiveButton("SAVE", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        String safeName = sanitize(nameField.getText().toString());
+                        try {
+                            writeFile(safeName, buffer.toString());
+                            fileName = safeName;
+                            refreshDisplay();
+                            Toast.makeText(MainActivity.this, "SAVED", Toast.LENGTH_SHORT).show();
+                        } catch (Exception e) {
+                            showError(e);
+                        }
+                    }
+                })
+                .setNegativeButton("CANCEL", null)
+                .show();
+    }
+
+    private void openFileDialog() {
+        if (!folder.exists()) folder.mkdirs();
+        File[] files = folder.listFiles();
+        final ArrayList<String> names = new ArrayList<String>();
+        if (files != null) {
+            for (File f : files) {
+                if (f.isFile() && f.getName().toLowerCase(Locale.US).endsWith(".txt")) {
+                    names.add(f.getName());
+                }
+            }
+        }
+        Collections.sort(names);
+
+        if (names.size() == 0) {
+            new AlertDialog.Builder(this)
+                    .setMessage("No TXT files in " + folder.getAbsolutePath())
+                    .setPositiveButton("OK", null)
+                    .show();
+            return;
+        }
+
+        final String[] arr = names.toArray(new String[names.size()]);
+        new AlertDialog.Builder(this)
+                .setTitle("OPEN TXT")
+                .setItems(arr, new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int index) {
+                        String chosen = arr[index];
+                        try {
+                            String content = readFile(chosen);
+                            fileName = chosen;
+                            buffer.setLength(0);
+                            buffer.append(content);
+                            cursor = buffer.length();
+                            showEditor();
+                        } catch (Exception e) {
+                            showError(e);
+                        }
+                    }
+                })
+                .setNegativeButton("CANCEL", null)
+                .show();
+    }
+
+    private void showError(Exception e) {
+        new AlertDialog.Builder(this)
+                .setTitle("STORAGE ERROR")
+                .setMessage(String.valueOf(e))
+                .setPositiveButton("OK", null)
+                .show();
+    }
+
+    // ------------------------------------------------------------------
+    // Клавіатура
+    // ------------------------------------------------------------------
+
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (event.getAction() != KeyEvent.ACTION_DOWN) {
@@ -372,7 +518,7 @@ public class MainActivity extends Activity {
 
         if (screen == SCREEN_HOME) {
             if (code == KeyEvent.KEYCODE_F1) { newFile(); return true; }
-            if (code == KeyEvent.KEYCODE_F2) { return true; }
+            if (code == KeyEvent.KEYCODE_F2) { openFileDialog(); return true; }
             if (code == KeyEvent.KEYCODE_F3) { showSettings(); return true; }
             if (code == KeyEvent.KEYCODE_F4) { finish(); return true; }
             return super.dispatchKeyEvent(event);
@@ -384,8 +530,8 @@ public class MainActivity extends Activity {
         }
 
         if (screen == SCREEN_EDITOR) {
-            if (code == KeyEvent.KEYCODE_F1) { return true; }
-            if (code == KeyEvent.KEYCODE_F2) { return true; }
+            if (code == KeyEvent.KEYCODE_F1) { saveAsDialog(); return true; }
+            if (code == KeyEvent.KEYCODE_F2) { openFileDialog(); return true; }
             if (code == KeyEvent.KEYCODE_F3) { newFile(); return true; }
             if (code == KeyEvent.KEYCODE_F4) { englishLayout = true; refreshDisplay(); return true; }
             if (code == KeyEvent.KEYCODE_F5) { englishLayout = false; refreshDisplay(); return true; }
