@@ -3,19 +3,19 @@ package com.maxim.accessterminal;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.DialogInterface;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
 import android.text.InputType;
-import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -35,8 +35,7 @@ public class MainActivity extends Activity {
 
     private LinearLayout root;
     private LinearLayout toolbar;
-    private ScrollView scroll;
-    private TextView display;
+    private TerminalView terminalView;
     private TextView heading;
     private TextView stats;
 
@@ -59,6 +58,79 @@ public class MainActivity extends Activity {
         return (int) (dp * getResources().getDisplayMetrics().density + 0.5f);
     }
 
+    // ------------------------------------------------------------------
+    // Власний View для рендерингу тексту на Canvas
+    // ------------------------------------------------------------------
+
+    private class TerminalView extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint cursorPaint = new Paint();
+        private float lineHeight;
+        private float charWidth;
+        private int scrollLine = 0;
+
+        public TerminalView(Activity context) {
+            super(context);
+            paint.setTypeface(Typeface.MONOSPACE);
+            paint.setTextSize(px(18));
+            paint.setColor(color());
+            cursorPaint.setColor(color());
+            Paint.FontMetrics fm = paint.getFontMetrics();
+            lineHeight = fm.descent - fm.ascent + px(2);
+            charWidth = paint.measureText("M");
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            canvas.drawColor(Color.rgb(3, 8, 5));
+
+            String text = buffer.toString();
+            String[] lines = text.split("\n", -1);
+
+            // Визначаємо, який рядок містить курсор
+            int cursorLine = 0;
+            int cursorCol = 0;
+            int pos = 0;
+            for (int i = 0; i < lines.length; i++) {
+                if (cursor <= pos + lines[i].length()) {
+                    cursorLine = i;
+                    cursorCol = cursor - pos;
+                    break;
+                }
+                pos += lines[i].length() + 1;
+            }
+
+            // Прокрутка, щоб курсор був видимий
+            int visibleLines = (int) (getHeight() / lineHeight);
+            if (visibleLines < 1) visibleLines = 1;
+            if (cursorLine < scrollLine) scrollLine = cursorLine;
+            if (cursorLine >= scrollLine + visibleLines) {
+                scrollLine = cursorLine - visibleLines + 1;
+            }
+            if (scrollLine < 0) scrollLine = 0;
+
+            float y = -paint.getFontMetrics().ascent + px(4);
+            for (int i = scrollLine; i < lines.length && i < scrollLine + visibleLines + 1; i++) {
+                canvas.drawText(lines[i], px(4), y, paint);
+                y += lineHeight;
+            }
+
+            // Малюємо курсор
+            float cx = px(4) + cursorCol * charWidth;
+            float cy = px(4) + (cursorLine - scrollLine) * lineHeight;
+            canvas.drawRect(cx, cy, cx + charWidth, cy + lineHeight, cursorPaint);
+        }
+
+        public void refresh() {
+            invalidate();
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Життєвий цикл
+    // ------------------------------------------------------------------
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -71,7 +143,7 @@ public class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         handler.removeCallbacks(autosaveRunnable);
-        if (display != null && dirty) {
+        if (terminalView != null && dirty) {
             try {
                 writeFile("AUTOSAVE.TXT", buffer.toString());
             } catch (Exception ignored) {}
@@ -80,12 +152,16 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (display != null) {
+        if (terminalView != null) {
             leaveEditor();
         } else {
             showHome();
         }
     }
+
+    // ------------------------------------------------------------------
+    // Допоміжні методи для побудови UI
+    // ------------------------------------------------------------------
 
     private TextView makeText(String s, int size) {
         TextView t = new TextView(this);
@@ -129,11 +205,14 @@ public class MainActivity extends Activity {
         return b;
     }
 
+    // ------------------------------------------------------------------
+    // Головний екран
+    // ------------------------------------------------------------------
+
     private void showHome() {
-        display = null;
+        terminalView = null;
         stats = null;
         toolbar = null;
-        scroll = null;
 
         startPage("ACCESS TERMINAL 01");
 
@@ -153,6 +232,10 @@ public class MainActivity extends Activity {
             public void run() { showSettings(); }
         }));
     }
+
+    // ------------------------------------------------------------------
+    // Налаштування
+    // ------------------------------------------------------------------
 
     private void showSettings() {
         startPage("SYSTEM CONFIGURATION");
@@ -176,6 +259,10 @@ public class MainActivity extends Activity {
         showSettings();
     }
 
+    // ------------------------------------------------------------------
+    // Створення нового файлу
+    // ------------------------------------------------------------------
+
     private void newFile() {
         fileName = "UNTITLED.TXT";
         dirty = false;
@@ -184,26 +271,15 @@ public class MainActivity extends Activity {
         showEditor();
     }
 
+    // ------------------------------------------------------------------
+    // Редактор на Canvas
+    // ------------------------------------------------------------------
+
     private void showEditor() {
         startPage("EDITOR / " + fileName);
 
-        scroll = new ScrollView(this);
-        scroll.setBackgroundColor(Color.rgb(3, 8, 5));
-        scroll.setFillViewport(true);
-
-        display = new TextView(this);
-        display.setTextColor(color());
-        display.setTypeface(Typeface.MONOSPACE);
-        display.setTextSize(18);
-        display.setBackgroundColor(Color.rgb(3, 8, 5));
-        display.setGravity(Gravity.TOP | Gravity.LEFT);
-        display.setPadding(px(4), px(4), px(4), px(4));
-
-        scroll.addView(display, new ScrollView.LayoutParams(
-                ScrollView.LayoutParams.MATCH_PARENT,
-                ScrollView.LayoutParams.WRAP_CONTENT));
-
-        root.addView(scroll, new LinearLayout.LayoutParams(
+        terminalView = new TerminalView(this);
+        root.addView(terminalView, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 0,
                 1f));
@@ -260,39 +336,32 @@ public class MainActivity extends Activity {
     }
 
     private void refreshDisplay() {
-        if (display == null) return;
-
-        display.setText(buffer.toString());
-
-        String lang = englishLayout ? "EN" : "UA";
-        String text = buffer.toString();
-        int len = text.length();
-        int words = 0;
-        boolean inWord = false;
-        for (int i = 0; i < len; i++) {
-            char ch = text.charAt(i);
-            if (Character.isWhitespace(ch)) {
-                inWord = false;
-            } else if (!inWord) {
-                inWord = true;
-                words++;
-            }
+        if (terminalView != null) {
+            terminalView.refresh();
         }
-        stats.setText("CHARS: " + len + "  WORDS: " + words
-                + "  LANG: " + lang + (dirty ? "  *" : ""));
-
-        scroll.post(new Runnable() {
-            public void run() {
-                if (scroll != null) {
-                    scroll.fullScroll(View.FOCUS_DOWN);
+        if (stats != null) {
+            String lang = englishLayout ? "EN" : "UA";
+            String text = buffer.toString();
+            int len = text.length();
+            int words = 0;
+            boolean inWord = false;
+            for (int i = 0; i < len; i++) {
+                char ch = text.charAt(i);
+                if (Character.isWhitespace(ch)) {
+                    inWord = false;
+                } else if (!inWord) {
+                    inWord = true;
+                    words++;
                 }
             }
-        });
+            stats.setText("CHARS: " + len + "  WORDS: " + words
+                    + "  LANG: " + lang + (dirty ? "  *" : ""));
+        }
     }
 
     private final Runnable autosaveRunnable = new Runnable() {
         public void run() {
-            if (display == null || !dirty) return;
+            if (terminalView == null || !dirty) return;
             final String text = buffer.toString();
             new Thread(new Runnable() {
                 public void run() {
@@ -344,7 +413,7 @@ public class MainActivity extends Activity {
     }
 
     private void saveAsDialog() {
-        if (display == null) return;
+        if (terminalView == null) return;
         final EditText nameField = new EditText(this);
         nameField.setSingleLine(true);
         nameField.setText(fileName);
@@ -438,7 +507,7 @@ public class MainActivity extends Activity {
                 .setPositiveButton("CONTINUE", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int which) {
                         handler.removeCallbacks(autosaveRunnable);
-                        if (display != null) {
+                        if (terminalView != null) {
                             try {
                                 writeFile("AUTOSAVE.TXT", buffer.toString());
                             } catch (Exception ignored) {}
@@ -483,13 +552,13 @@ public class MainActivity extends Activity {
         if (event.isCtrlPressed()) {
             switch (code) {
                 case KeyEvent.KEYCODE_S:
-                    if (display != null) { saveAsDialog(); return true; }
+                    if (terminalView != null) { saveAsDialog(); return true; }
                     break;
                 case KeyEvent.KEYCODE_O:
                     openFileDialog();
                     return true;
                 case KeyEvent.KEYCODE_N:
-                    if (display != null) {
+                    if (terminalView != null) {
                         confirmDiscard(new Runnable() {
                             public void run() { newFile(); }
                         });
@@ -498,12 +567,12 @@ public class MainActivity extends Activity {
                     }
                     return true;
                 case KeyEvent.KEYCODE_Q:
-                    if (display != null) { leaveEditor(); return true; }
+                    if (terminalView != null) { leaveEditor(); return true; }
                     break;
             }
         }
 
-        if (display == null) {
+        if (terminalView == null) {
             return super.dispatchKeyEvent(event);
         }
 
