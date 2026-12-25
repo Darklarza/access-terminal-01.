@@ -1,0 +1,27 @@
+name: Build Android 2.3 APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Java 17 for Android SDK manager
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+      - name: Install compatible build tools
+        run: sdkmanager 'platforms;android-28' 'build-tools;28.0.3'
+      - name: Compile and sign APK for API 10
+        run: bash scripts/build.sh
+      - name: Upload installable APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: AccessTerminal01-Android-2.3-APK
+          path: output/AccessTerminal01.apk
+          if-no-files-found: error
