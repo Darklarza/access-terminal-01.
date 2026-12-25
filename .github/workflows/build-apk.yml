@@ -23,5 +23,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: AccessTerminal01-Android-2.3-APK
-          path: output/AccessTerminal01.apk
+          path: output/OMNI_OS.apk
           if-no-files-found: error
