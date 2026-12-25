@@ -2,8 +2,12 @@ package com.maxim.accessterminal;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Context;
 import android.content.DialogInterface;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.os.Environment;
@@ -38,9 +42,9 @@ public class MainActivity extends Activity {
     private TextView statusBar;
     private TextView fileLabel;
     private TextView heading;
-    private TextView bootText;
     private TextView desktopIcon;
     private TextView desktopInfo;
+    private BootView bootView;
 
     private StringBuilder buffer = new StringBuilder();
     private int cursor = 0;
@@ -171,60 +175,223 @@ public class MainActivity extends Activity {
     }
 
     // ------------------------------------------------------------------
-    // Заставка з компасом замість літери O
+    // Кастомний View для заставки: компас-літера O + MNI
     // ------------------------------------------------------------------
 
-    private String getCompassO() {
-        return
-            "       \\   |   /\n" +
-            "        \\  |  /\n" +
-            "     ----  ☉  ----\n" +
-            "        /  |  \\\n" +
-            "       /   |   \\\n";
+    private class BootView extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private int stage = 0; // 0 - контур, 1 - компас, 2 - MNI, 3 - текст
+
+        public BootView(Context context) {
+            super(context);
+            paint.setTypeface(Typeface.MONOSPACE);
+        }
+
+        public void setStage(int s) {
+            stage = s;
+            invalidate();
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            canvas.drawColor(Color.BLACK);
+
+            int w = getWidth();
+            int h = getHeight();
+            if (w == 0 || h == 0) return;
+
+            int color = primaryColor();
+            paint.setColor(color);
+
+            float cx = w * 0.36f;
+            float cy = h * 0.45f;
+            float radius = Math.min(w, h) * 0.16f;
+
+            // 1. Зовнішнє коло
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(radius * 0.06f);
+            canvas.drawCircle(cx, cy, radius, paint);
+
+            if (stage >= 1) {
+                // Внутрішнє пунктирне коло
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(radius * 0.04f);
+                canvas.drawCircle(cx, cy, radius * 0.62f, paint);
+
+                // 8-променева роза вітрів
+                paint.setStyle(Paint.Style.FILL);
+                for (int i = 0; i < 8; i++) {
+                    double angle = i * Math.PI / 4.0;
+                    float longLen = (i % 2 == 0) ? radius * 1.0f : radius * 0.68f;
+                    float shortLen = radius * 0.22f;
+                    float halfWidth = radius * 0.11f;
+
+                    float tipX = (float) (cx + Math.cos(angle) * longLen);
+                    float tipY = (float) (cy + Math.sin(angle) * longLen);
+
+                    float baseAngle1 = angle + Math.PI / 2;
+                    float baseX1 = (float) (cx + Math.cos(baseAngle1) * halfWidth);
+                    float baseY1 = (float) (cy + Math.sin(baseAngle1) * halfWidth);
+
+                    float baseX2 = (float) (cx - Math.cos(baseAngle1) * halfWidth);
+                    float baseY2 = (float) (cy - Math.sin(baseAngle1) * halfWidth);
+
+                    Path p = new Path();
+                    p.moveTo(tipX, tipY);
+                    p.lineTo(baseX1, baseY1);
+                    p.lineTo(baseX2, baseY2);
+                    p.close();
+                    canvas.drawPath(p, paint);
+
+                    // внутрішній коротший промінь (для тіні)
+                    paint.setColor(dimColor());
+                    float shortTipX = (float) (cx + Math.cos(angle) * shortLen);
+                    float shortTipY = (float) (cy + Math.sin(angle) * shortLen);
+                    Path p2 = new Path();
+                    p2.moveTo(shortTipX, shortTipY);
+                    p2.lineTo(baseX1, baseY1);
+                    p2.lineTo(baseX2, baseY2);
+                    p2.close();
+                    canvas.drawPath(p2, paint);
+                    paint.setColor(color);
+                }
+
+                // Маленькі трикутники-зубці зовні кола (як на макеті)
+                paint.setStyle(Paint.Style.FILL);
+                for (int i = 0; i < 8; i++) {
+                    double angle = i * Math.PI / 4.0;
+                    float outer = radius * 1.14f;
+                    float base = radius * 1.04f;
+                    float halfW = radius * 0.045f;
+
+                    float tipX = (float) (cx + Math.cos(angle) * outer);
+                    float tipY = (float) (cy + Math.sin(angle) * outer);
+
+                    float ba = angle + Math.PI / 2;
+                    float b1x = (float) (cx + Math.cos(angle) * base + Math.cos(ba) * halfW);
+                    float b1y = (float) (cy + Math.sin(angle) * base + Math.sin(ba) * halfW);
+                    float b2x = (float) (cx + Math.cos(angle) * base - Math.cos(ba) * halfW);
+                    float b2y = (float) (cy + Math.sin(angle) * base - Math.sin(ba) * halfW);
+
+                    Path p = new Path();
+                    p.moveTo(tipX, tipY);
+                    p.lineTo(b1x, b1y);
+                    p.lineTo(b2x, b2y);
+                    p.close();
+                    canvas.drawPath(p, paint);
+                }
+            }
+
+            // 2. Великі блокові літери MNI праворуч
+            if (stage >= 2) {
+                float letterLeft = cx + radius * 1.35f;
+                float letterTop = cy - radius * 0.72f;
+                float letterH = radius * 1.44f;
+                float letterW = radius * 0.68f;
+                float gap = radius * 0.16f;
+                float stroke = radius * 0.22f;
+
+                drawBlockM(canvas, letterLeft, letterTop, letterW, letterH, stroke, paint);
+                drawBlockN(canvas, letterLeft + letterW + gap, letterTop, letterW, letterH, stroke, paint);
+                drawBlockI(canvas, letterLeft + 2 * (letterW + gap), letterTop, letterW * 0.65f, letterH, stroke, paint);
+            }
+
+            // 3. Текст під логотипом
+            if (stage >= 3) {
+                paint.setStyle(Paint.Style.FILL);
+                paint.setTextAlign(Paint.Align.CENTER);
+
+                paint.setTextSize(h * 0.045f);
+                paint.setColor(color);
+                canvas.drawText("O M N I   O S", w * 0.5f, cy + radius * 1.75f, paint);
+
+                paint.setTextSize(h * 0.032f);
+                paint.setColor(dimColor());
+                canvas.drawText("v1.0  //  BOOTING", w * 0.5f, cy + radius * 2.15f, paint);
+
+                paint.setTextSize(h * 0.036f);
+                paint.setColor(color);
+                canvas.drawText("ACCESS GRANTED", w * 0.5f, cy + radius * 2.75f, paint);
+            }
+        }
     }
 
-    private String getCompassLogo() {
-        return
-            "       \\   |   /\n" +
-            "        \\  |  /\n" +
-            "    ────── ◈ ──────  M N I\n" +
-            "        /  |  \\\n" +
-            "       /   |   \\\n";
+    // Блокова M (широка, як на макеті)
+    private void drawBlockM(Canvas canvas, float x, float y, float w, float h, float stroke, Paint paint) {
+        paint.setStyle(Paint.Style.FILL);
+        Path p = new Path();
+        p.moveTo(x, y + h);
+        p.lineTo(x, y);
+        p.lineTo(x + stroke, y);
+        p.lineTo(x + w * 0.5f, y + h * 0.55f);
+        p.lineTo(x + w - stroke, y);
+        p.lineTo(x + w, y);
+        p.lineTo(x + w, y + h);
+        p.lineTo(x + w - stroke, y + h);
+        p.lineTo(x + w - stroke, y + h * 0.45f);
+        p.lineTo(x + w * 0.5f, y + h * 0.85f);
+        p.lineTo(x + stroke, y + h * 0.45f);
+        p.lineTo(x + stroke, y + h);
+        p.close();
+        canvas.drawPath(p, paint);
     }
+
+    // Блокова N
+    private void drawBlockN(Canvas canvas, float x, float y, float w, float h, float stroke, Paint paint) {
+        paint.setStyle(Paint.Style.FILL);
+        Path p = new Path();
+        p.moveTo(x, y + h);
+        p.lineTo(x, y);
+        p.lineTo(x + stroke, y);
+        p.lineTo(x + w - stroke, y + h * 0.72f);
+        p.lineTo(x + w - stroke, y);
+        p.lineTo(x + w, y);
+        p.lineTo(x + w, y + h);
+        p.lineTo(x + w - stroke, y + h);
+        p.lineTo(x + stroke, y + h * 0.28f);
+        p.lineTo(x + stroke, y + h);
+        p.close();
+        canvas.drawPath(p, paint);
+    }
+
+    // Блокова I
+    private void drawBlockI(Canvas canvas, float x, float y, float w, float h, float stroke, Paint paint) {
+        paint.setStyle(Paint.Style.FILL);
+        canvas.drawRect(x, y, x + w, y + h, paint);
+    }
+
+    // ------------------------------------------------------------------
+    // Заставка
+    // ------------------------------------------------------------------
 
     private void showBootScreen() {
         screen = SCREEN_BOOT;
 
         startPage();
 
-        bootText = makeText("", 14, primaryColor());
-        bootText.setGravity(Gravity.CENTER);
-        bootText.setPadding(0, 40, 0, 0);
-        root.addView(bootText, new LinearLayout.LayoutParams(
+        bootView = new BootView(this);
+        root.addView(bootView, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.MATCH_PARENT));
 
-        final String compassBlock =
-            "       \\   |   /\n" +
-            "        \\  |  /\n" +
-            "    ─── ◈ M N I ───\n" +
-            "        /  |  \\\n" +
-            "       /   |   \\\n";
+        handler.postDelayed(new Runnable() {
+            public void run() {
+                if (bootView != null) bootView.setStage(1);
+            }
+        }, 400);
 
-        final String[] stages = new String[]{
-                "OMNI OS\nBOOT IN PROGRESS\nSYSTEM DIAGNOSTICS...\n",
-                compassBlock + "\n      O M N I   O S\n      v1.0  //  BOOTING\n",
-                compassBlock + "\n      O M N I   O S\n      v1.0  //  BOOTING\n\n    ACCESS GRANTED\n"
-        };
+        handler.postDelayed(new Runnable() {
+            public void run() {
+                if (bootView != null) bootView.setStage(2);
+            }
+        }, 900);
 
-        for (int i = 0; i < stages.length; i++) {
-            final String s = stages[i];
-            handler.postDelayed(new Runnable() {
-                public void run() {
-                    if (bootText != null) bootText.setText(s);
-                }
-            }, i * 700);
-        }
+        handler.postDelayed(new Runnable() {
+            public void run() {
+                if (bootView != null) bootView.setStage(3);
+            }
+        }, 1500);
 
         handler.postDelayed(new Runnable() {
             public void run() {
@@ -245,7 +412,7 @@ public class MainActivity extends Activity {
         display = null;
         statusBar = null;
         fileLabel = null;
-        bootText = null;
+        bootView = null;
         desktopIcon = null;
         desktopInfo = null;
 
