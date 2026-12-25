@@ -25,4 +25,3 @@ jobs:
           name: AccessTerminal01-Android-2.3-APK
           path: output/AccessTerminal01.apk
           if-no-files-found: error
-```[cite: 5]
