@@ -24,7 +24,7 @@ public class MainActivity extends Activity {
  private void guard(final Runnable next){if(!dirty){next.run();return;}new AlertDialog.Builder(this).setTitle("UNSAVED CHANGES").setMessage("Recovery copy will be saved as AUTOSAVE.TXT. Continue?").setPositiveButton("CONTINUE",new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int w){h.removeCallbacks(autosave);autosave.run();next.run();}}).setNegativeButton("CANCEL",null).show();}
  private void leave(){guard(new Runnable(){public void run(){home();}});}
  private void error(Exception e){new AlertDialog.Builder(this).setTitle("STORAGE ERROR").setMessage(e.toString()).setPositiveButton("OK",null).show();}
- @Override public boolean dispatchKeyEvent(KeyEvent e){if(e.getAction()==KeyEvent.ACTION_DOWN&&e.isCtrlPressed()){switch(e.getKeyCode()){case KeyEvent.KEYCODE_S:if(edit!=null){saveAs();return true;}break;case KeyEvent.KEYCODE_O:openFiles();return true;case KeyEvent.KEYCODE_N:if(edit!=null)guard(new Runnable(){public void run(){newFile();}});else newFile();return true;}}return super.dispatchKeyEvent(e);}
+ @Override public boolean dispatchKeyEvent(KeyEvent e){if(e.getAction()==KeyEvent.ACTION_DOWN&&((e.getMetaState() & 0x1000) != 0)){switch(e.getKeyCode()){case KeyEvent.KEYCODE_S:if(edit!=null){saveAs();return true;}break;case KeyEvent.KEYCODE_O:openFiles();return true;case KeyEvent.KEYCODE_N:if(edit!=null)guard(new Runnable(){public void run(){newFile();}});else newFile();return true;}}return super.dispatchKeyEvent(e);}
  @Override public void onBackPressed(){if(edit!=null)leave();else home();}
  @Override protected void onPause(){super.onPause();h.removeCallbacks(autosave);autosave.run();}
 }
