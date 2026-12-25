@@ -13,6 +13,7 @@ public class MainActivity extends Activity {
     private TextView display;
     private TextView stats;
     private StringBuilder buffer = new StringBuilder();
+    private int cursor = 0;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -23,7 +24,7 @@ public class MainActivity extends Activity {
         root.setBackgroundColor(Color.BLACK);
 
         TextView heading = new TextView(this);
-        heading.setText("STEP 2 TERMINAL");
+        heading.setText("STEP 3 TERMINAL");
         heading.setTextColor(Color.GREEN);
         heading.setTypeface(Typeface.MONOSPACE);
         heading.setTextSize(18);
@@ -43,12 +44,22 @@ public class MainActivity extends Activity {
         root.addView(stats);
 
         setContentView(root);
-        updateStats();
+        refreshDisplay();
     }
 
-    private void updateStats() {
+    private void refreshDisplay() {
+        if (display == null) return;
+
+        String text = buffer.toString();
+        int c = Math.max(0, Math.min(cursor, text.length()));
+
+        String before = text.substring(0, c);
+        String after = text.substring(c);
+
+        display.setText(before + "█" + after);
+
         if (stats != null) {
-            stats.setText("CHARS: " + buffer.length());
+            stats.setText("CHARS: " + buffer.length() + "  CURSOR: " + cursor);
         }
     }
 
@@ -60,27 +71,38 @@ public class MainActivity extends Activity {
 
         int code = event.getKeyCode();
 
-        if (code == KeyEvent.KEYCODE_DEL) {
-            if (buffer.length() > 0) {
-                buffer.deleteCharAt(buffer.length() - 1);
-            }
-            display.setText(buffer.toString());
-            updateStats();
-            return true;
-        }
+        switch (code) {
+            case KeyEvent.KEYCODE_DPAD_LEFT:
+                if (cursor > 0) cursor--;
+                refreshDisplay();
+                return true;
 
-        if (code == KeyEvent.KEYCODE_ENTER) {
-            buffer.append('\n');
-            display.setText(buffer.toString());
-            updateStats();
-            return true;
+            case KeyEvent.KEYCODE_DPAD_RIGHT:
+                if (cursor < buffer.length()) cursor++;
+                refreshDisplay();
+                return true;
+
+            case KeyEvent.KEYCODE_DEL:
+                if (cursor > 0) {
+                    buffer.deleteCharAt(cursor - 1);
+                    cursor--;
+                    refreshDisplay();
+                }
+                return true;
+
+            case KeyEvent.KEYCODE_ENTER:
+            case KeyEvent.KEYCODE_NUMPAD_ENTER:
+                buffer.insert(cursor, '\n');
+                cursor++;
+                refreshDisplay();
+                return true;
         }
 
         int unicode = event.getUnicodeChar();
         if (unicode != 0) {
-            buffer.append((char) unicode);
-            display.setText(buffer.toString());
-            updateStats();
+            buffer.insert(cursor, (char) unicode);
+            cursor++;
+            refreshDisplay();
             return true;
         }
 
