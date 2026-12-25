@@ -79,7 +79,6 @@ public class MainActivity extends Activity {
             try {
                 writeFile("AUTOSAVE.TXT", edit.getText().toString());
             } catch (Exception ignored) {
-                // не показуємо Toast у onPause — може спричинити збій
             }
         }
     }
@@ -203,23 +202,250 @@ public class MainActivity extends Activity {
     }
 
     // ------------------------------------------------------------------
-    // Редактор
+    // Редактор (ДІАГНОСТИЧНА ВЕРСІЯ — тільки EditText)
     // ------------------------------------------------------------------
 
     private void showEditor(String content) {
-    startPage("EDITOR / " + fileName);
+        startPage("EDITOR / " + fileName);
 
-    edit = new EditText(this);
-    edit.setTextColor(color());
-    edit.setTypeface(Typeface.MONOSPACE);
-    edit.setTextSize(18);
-    edit.setBackgroundColor(Color.rgb(3, 8, 5));
-    edit.setGravity(Gravity.TOP | Gravity.LEFT);
-    edit.setText(content);
+        edit = new EditText(this);
+        edit.setTextColor(color());
+        edit.setTypeface(Typeface.MONOSPACE);
+        edit.setTextSize(18);
+        edit.setBackgroundColor(Color.rgb(3, 8, 5));
+        edit.setGravity(Gravity.TOP | Gravity.LEFT);
+        edit.setText(content);
 
-    root.addView(edit, new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+        root.addView(edit, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
-    stats = makeText("", 12);
-    root.addView(stats);
+        stats = makeText("", 12);
+        root.addView(stats);
+    }
+
+    // ------------------------------------------------------------------
+    // Решта методів (потрібні для компіляції; у діагностичній версії
+    // вони не викликаються з редактора, але хай будуть)
+    // ------------------------------------------------------------------
+
+    private void addToolbarButton(String label, Runnable action) {
+        toolbar.addView(makeButton(label, action),
+                new LinearLayout.LayoutParams(0, px(49), 1f));
+    }
+
+    private void updateCounts() {
+        if (edit == null || stats == null) return;
+        CharSequence seq = edit.getText();
+        if (seq == null) return;
+        int len = seq.length();
+        int words = 0;
+        boolean inWord = false;
+        for (int i = 0; i < len; i++) {
+            char c = seq.charAt(i);
+            if (Character.isWhitespace(c)) {
+                inWord = false;
+            } else if (!inWord) {
+                inWord = true;
+                words++;
+            }
+        }
+        stats.setText("CHARS: " + len + "  WORDS: " + words + (dirty ? "  *" : ""));
+    }
+
+    private final Runnable autosaveRunnable = new Runnable() {
+        public void run() {
+            if (edit == null || !dirty) return;
+            final String text = edit.getText().toString();
+            new Thread(new Runnable() {
+                public void run() {
+                    try {
+                        writeFile("AUTOSAVE.TXT", text);
+                    } catch (Exception ignored) {}
+                }
+            }).start();
+        }
+    };
+
+    private void ensureFolder() throws IOException {
+        if (!folder.exists() && !folder.mkdirs()) {
+            throw new IOException("Cannot create storage folder");
+        }
+    }
+
+    private void writeFile(String name, String content) throws IOException {
+        ensureFolder();
+        File target = new File(folder, name);
+        File temp = new File(folder, name + ".tmp");
+        Writer w = new OutputStreamWriter(new FileOutputStream(temp), "UTF-8");
+        try {
+            w.write(content);
+        } finally {
+            w.close();
+        }
+        if (target.exists() && !target.delete()) {
+            throw new IOException("Cannot replace file");
+        }
+        if (!temp.renameTo(target)) {
+            throw new IOException("Cannot finalize file");
+        }
+    }
+
+    private String readFile(String name) throws IOException {
+        Reader in = new InputStreamReader(new FileInputStream(new File(folder, name)), "UTF-8");
+        StringBuilder sb = new StringBuilder();
+        char[] buf = new char[4096];
+        int n;
+        try {
+            while ((n = in.read(buf)) != -1) {
+                sb.append(buf, 0, n);
+            }
+        } finally {
+            in.close();
+        }
+        return sb.toString();
+    }
+
+    private void saveAsDialog() {
+        if (edit == null) return;
+        final EditText nameField = new EditText(this);
+        nameField.setSingleLine(true);
+        nameField.setText(fileName);
+        nameField.setTypeface(Typeface.MONOSPACE);
+        new AlertDialog.Builder(this)
+                .setTitle("SAVE TXT")
+                .setView(nameField)
+                .setPositiveButton("SAVE", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        String safeName = sanitize(nameField.getText().toString());
+                        try {
+                            writeFile(safeName, edit.getText().toString());
+                            fileName = safeName;
+                            dirty = false;
+                            heading.setText("EDITOR / " + safeName);
+                            updateCounts();
+                            Toast.makeText(MainActivity.this, "SAVED",
+                                    Toast.LENGTH_SHORT).show();
+                        } catch (Exception e) {
+                            showError(e);
+                        }
+                    }
+                })
+                .setNegativeButton("CANCEL", null)
+                .show();
+    }
+
+    private String sanitize(String name) {
+        name = name.trim().replaceAll("[^a-zA-Z0-9 _.-]", "_");
+        if (name.length() == 0) name = "UNTITLED";
+        if (name.startsWith(".")) name = "_" + name;
+        if (!name.toLowerCase(Locale.US).endsWith(".txt")) name += ".txt";
+        return name;
+    }
+
+    private void openFileDialog() {
+        if (!folder.exists()) folder.mkdirs();
+        File[] files = folder.listFiles();
+        final ArrayList<String> names = new ArrayList<String>();
+        if (files != null) {
+            for (File f : files) {
+                if (f.isFile() && f.getName().toLowerCase(Locale.US).endsWith(".txt")) {
+                    names.add(f.getName());
+                }
+            }
+        }
+        Collections.sort(names);
+        if (names.size() == 0) {
+            new AlertDialog.Builder(this)
+                    .setMessage("No TXT files in " + folder.getAbsolutePath())
+                    .setPositiveButton("OK", null)
+                    .show();
+            return;
+        }
+        final String[] arr = names.toArray(new String[names.size()]);
+        new AlertDialog.Builder(this)
+                .setTitle("OPEN TXT")
+                .setItems(arr, new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int index) {
+                        final String chosen = arr[index];
+                        confirmDiscard(new Runnable() {
+                            public void run() {
+                                try {
+                                    String content = readFile(chosen);
+                                    fileName = chosen;
+                                    dirty = false;
+                                    showEditor(content);
+                                } catch (Exception e) {
+                                    showError(e);
+                                }
+                            }
+                        });
+                    }
+                })
+                .setNegativeButton("CANCEL", null)
+                .show();
+    }
+
+    private void confirmDiscard(final Runnable next) {
+        if (!dirty) {
+            next.run();
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("UNSAVED CHANGES")
+                .setMessage("Recovery copy will be saved as AUTOSAVE.TXT. Continue?")
+                .setPositiveButton("CONTINUE", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        handler.removeCallbacks(autosaveRunnable);
+                        if (edit != null) {
+                            try {
+                                writeFile("AUTOSAVE.TXT", edit.getText().toString());
+                            } catch (Exception ignored) {}
+                        }
+                        next.run();
+                    }
+                })
+                .setNegativeButton("CANCEL", null)
+                .show();
+    }
+
+    private void leaveEditor() {
+        confirmDiscard(new Runnable() {
+            public void run() { showHome(); }
+        });
+    }
+
+    private void showError(Exception e) {
+        new AlertDialog.Builder(this)
+                .setTitle("STORAGE ERROR")
+                .setMessage(String.valueOf(e))
+                .setPositiveButton("OK", null)
+                .show();
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (event.getAction() == KeyEvent.ACTION_DOWN && event.isCtrlPressed()) {
+            switch (event.getKeyCode()) {
+                case KeyEvent.KEYCODE_S:
+                    if (edit != null) {
+                        saveAsDialog();
+                        return true;
+                    }
+                    break;
+                case KeyEvent.KEYCODE_O:
+                    openFileDialog();
+                    return true;
+                case KeyEvent.KEYCODE_N:
+                    if (edit != null) {
+                        confirmDiscard(new Runnable() {
+                            public void run() { newFile(); }
+                        });
+                    } else {
+                        newFile();
+                    }
+                    return true;
+            }
+        }
+        return super.dispatchKeyEvent(event);
+    }
 }
