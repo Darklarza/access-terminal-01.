@@ -8,6 +8,7 @@ import android.os.Environment;
 import android.os.Handler;
 import android.view.KeyEvent;
 import android.view.View;
+import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -24,6 +25,7 @@ public class MainActivity extends Activity {
     private TextView stats;
     private StringBuilder buffer = new StringBuilder();
     private int cursor = 0;
+    private boolean englishLayout = true;
     private Handler handler = new Handler();
     private File folder;
 
@@ -37,7 +39,7 @@ public class MainActivity extends Activity {
         root.setBackgroundColor(Color.BLACK);
 
         TextView heading = new TextView(this);
-        heading.setText("STEP 4 TERMINAL");
+        heading.setText("STEP 5 TERMINAL");
         heading.setTextColor(Color.GREEN);
         heading.setTypeface(Typeface.MONOSPACE);
         heading.setTextSize(18);
@@ -62,6 +64,29 @@ public class MainActivity extends Activity {
         stats.setTextSize(12);
         root.addView(stats);
 
+        LinearLayout langBar = new LinearLayout(this);
+        root.addView(langBar);
+
+        Button enBtn = new Button(this);
+        enBtn.setText("EN");
+        enBtn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                englishLayout = true;
+                refreshDisplay();
+            }
+        });
+        langBar.addView(enBtn, new LinearLayout.LayoutParams(0, 80, 1f));
+
+        Button uaBtn = new Button(this);
+        uaBtn.setText("UA");
+        uaBtn.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                englishLayout = false;
+                refreshDisplay();
+            }
+        });
+        langBar.addView(uaBtn, new LinearLayout.LayoutParams(0, 80, 1f));
+
         setContentView(root);
         refreshDisplay();
     }
@@ -78,7 +103,9 @@ public class MainActivity extends Activity {
         display.setText(before + "█" + after);
 
         if (stats != null) {
-            stats.setText("CHARS: " + buffer.length() + "  CURSOR: " + cursor);
+            stats.setText("CHARS: " + buffer.length()
+                    + "  CURSOR: " + cursor
+                    + "  LANG: " + (englishLayout ? "EN" : "UA"));
         }
 
         if (scroll != null) {
@@ -120,6 +147,28 @@ public class MainActivity extends Activity {
 
         int code = event.getKeyCode();
 
+        if ((event.isAltPressed() || event.isCtrlPressed())
+                && (code == KeyEvent.KEYCODE_SHIFT_LEFT
+                    || code == KeyEvent.KEYCODE_SHIFT_RIGHT)) {
+            englishLayout = !englishLayout;
+            refreshDisplay();
+            return true;
+        }
+
+        if (event.isCtrlPressed()) {
+            switch (code) {
+                case KeyEvent.KEYCODE_S:
+                    // поки нічого не робимо, тільки перехоплюємо
+                    return true;
+                case KeyEvent.KEYCODE_O:
+                    return true;
+                case KeyEvent.KEYCODE_N:
+                    return true;
+                case KeyEvent.KEYCODE_Q:
+                    return true;
+            }
+        }
+
         switch (code) {
             case KeyEvent.KEYCODE_DPAD_LEFT:
                 if (cursor > 0) cursor--;
@@ -150,7 +199,14 @@ public class MainActivity extends Activity {
         }
 
         int unicode = event.getUnicodeChar();
-        if (unicode != 0) {
+
+        if (!englishLayout && unicode >= 'a' && unicode <= 'z') {
+            unicode = latinToCyrillic((char) unicode);
+        } else if (!englishLayout && unicode >= 'A' && unicode <= 'Z') {
+            unicode = latinToCyrillic((char) unicode);
+        }
+
+        if (unicode != 0 && !event.isCtrlPressed() && !event.isAltPressed()) {
             buffer.insert(cursor, (char) unicode);
             cursor++;
             scheduleAutosave();
@@ -159,6 +215,16 @@ public class MainActivity extends Activity {
         }
 
         return super.dispatchKeyEvent(event);
+    }
+
+    private char latinToCyrillic(char c) {
+        String from = "`qwertyuiop[]asdfghjkl;'zxcvbnm,.QWERTYUIOP{}ASDFGHJKL:\"ZXCVBNM<>";
+        String to   = "ёйцукенгшщзхїфівапролджєячсмитьбюЁЙЦУКЕНГШЩЗХЇФІВАПРОЛДЖЄЯЧСМИТЬБЮ";
+        int i = from.indexOf(c);
+        if (i >= 0 && i < to.length()) {
+            return to.charAt(i);
+        }
+        return c;
     }
 
     private void scheduleAutosave() {
