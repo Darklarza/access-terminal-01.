@@ -61,7 +61,7 @@ public class MainActivity extends Activity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        folder = new File(Environment.getExternalStorageDirectory(), "AccessTerminal01");
+        folder = new File(Environment.getExternalStorageDirectory(), "OmniOS");
         palette = getPreferences(0).getInt("palette", 0);
         showBootScreen();
     }
@@ -174,18 +174,7 @@ public class MainActivity extends Activity {
     // Заставка з растровим логотипом (OMNI FM)
     // ------------------------------------------------------------------
 
-    private String getLogoArt() {
-        return
-            "  ████████╗███╗   ███╗\n" +
-            "  ██╔═════╝████╗ ████║\n" +
-            "  █████╗   ██╔████╔██║\n" +
-            "  ██╔══╝   ██║╚██╔╝██║\n" +
-            "  ██║      ██║ ╚═╝ ██║\n" +
-            "  ╚═╝      ╚═╝     ╚═╝\n";
-    }
-
     private String getRasterLogo() {
-        // Компактний растровий варіант у стилі горизонтальних смуг зі скріншота
         return
             "  ████████████████  ██╗   ██╗\n" +
             "  ██    ██    ██    ████╗ ████║\n" +
@@ -207,7 +196,6 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.MATCH_PARENT));
 
-        // Етапи заставки: спочатку статус, потім логотип, потім назва
         final String[] stages = new String[]{
                 "OMNI OS\nBOOT IN PROGRESS\nSYSTEM DIAGNOSTICS\nMEMORY TEST OK\n",
                 getRasterLogo() + "\n\n        O M N I   O S\n        v1.0  //  BOOTING\n",
@@ -255,12 +243,10 @@ public class MainActivity extends Activity {
 
         addSeparator();
 
-        // Головна зона робочого столу
         LinearLayout desktopArea = new LinearLayout(this);
         desktopArea.setOrientation(LinearLayout.HORIZONTAL);
         desktopArea.setPadding(16, 24, 16, 24);
 
-        // Іконка tXt (листок паперу з трьома рисками)
         desktopIcon = new TextView(this);
         desktopIcon.setText(
                 "  ┌──────────┐\n" +
@@ -283,7 +269,6 @@ public class MainActivity extends Activity {
         });
         desktopArea.addView(desktopIcon);
 
-        // Пояснення праворуч
         desktopInfo = makeText(
                 "\n\n  SELECTED:\n  tXt WORD PROCESSOR\n\n" +
                 "  [ENTER] / [CLICK] TO OPEN\n" +
