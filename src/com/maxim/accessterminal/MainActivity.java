@@ -39,7 +39,7 @@ public class MainActivity extends Activity {
         root.setBackgroundColor(Color.BLACK);
 
         TextView heading = new TextView(this);
-        heading.setText("STEP 5A TERMINAL");
+        heading.setText("STEP 5B TERMINAL");
         heading.setTextColor(Color.GREEN);
         heading.setTypeface(Typeface.MONOSPACE);
         heading.setTextSize(18);
@@ -178,6 +178,12 @@ public class MainActivity extends Activity {
 
         int unicode = event.getUnicodeChar();
 
+        if (!englishLayout && unicode >= 'a' && unicode <= 'z') {
+            unicode = latinToCyrillic((char) unicode);
+        } else if (!englishLayout && unicode >= 'A' && unicode <= 'Z') {
+            unicode = latinToCyrillic((char) unicode);
+        }
+
         if (unicode != 0) {
             buffer.insert(cursor, (char) unicode);
             cursor++;
@@ -187,6 +193,16 @@ public class MainActivity extends Activity {
         }
 
         return super.dispatchKeyEvent(event);
+    }
+
+    private char latinToCyrillic(char c) {
+        String from = "`qwertyuiop[]asdfghjkl;'zxcvbnm,.QWERTYUIOP{}ASDFGHJKL:\"ZXCVBNM<>";
+        String to   = "ёйцукенгшщзхїфівапролджєячсмитьбюЁЙЦУКЕНГШЩЗХЇФІВАПРОЛДЖЄЯЧСМИТЬБЮ";
+        int i = from.indexOf(c);
+        if (i >= 0 && i < to.length()) {
+            return to.charAt(i);
+        }
+        return c;
     }
 
     private void scheduleAutosave() {
