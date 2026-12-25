@@ -25,8 +25,6 @@ public class MainActivity extends Activity {
     private TextView display;
     private TextView statusBar;
     private TextView fileLabel;
-    private LinearLayout commandBar;
-    private LinearLayout settingsBar;
     private TextView heading;
 
     private StringBuilder buffer = new StringBuilder();
@@ -39,7 +37,6 @@ public class MainActivity extends Activity {
     // 0 = GREEN (P1), 1 = AMBER (P3), 2 = WHITE (P4)
     private int palette = 0;
 
-    // Екрани: HOME, EDITOR, SETTINGS
     private int screen = 0;
     private static final int SCREEN_HOME = 0;
     private static final int SCREEN_EDITOR = 1;
@@ -64,9 +61,7 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (screen == SCREEN_EDITOR) {
-            showHome();
-        } else if (screen == SCREEN_SETTINGS) {
+        if (screen == SCREEN_EDITOR || screen == SCREEN_SETTINGS) {
             showHome();
         } else {
             super.onBackPressed();
@@ -159,7 +154,7 @@ public class MainActivity extends Activity {
     }
 
     // ------------------------------------------------------------------
-    // Головний екран (стиль WP-80)
+    // Головний екран
     // ------------------------------------------------------------------
 
     private void showHome() {
@@ -168,21 +163,16 @@ public class MainActivity extends Activity {
         display = null;
         statusBar = null;
         fileLabel = null;
-        commandBar = null;
-        settingsBar = null;
 
         startPage();
 
-        // Верхній статус
         addStatusLine("ACCESS TERMINAL 01  //  SYSTEM ONLINE");
 
-        // Заголовок
         heading = makeText("ACCESS TERMINAL 01", 22, primaryColor());
         root.addView(heading);
 
         addSeparator();
 
-        // Робоча область
         TextView info = makeText(
                 "\n  LOCAL MODE: ACTIVE\n  ACCESS GRANTED\n\n  SELECT COMMAND",
                 15, primaryColor());
@@ -191,7 +181,6 @@ public class MainActivity extends Activity {
 
         addSeparator();
 
-        // Нижній рядок команд (як F-клавіші WP-80)
         addCommandBar(
                 new String[]{"F1 NEW", "F2 OPEN", "F3 SETUP", "F4 EXIT"},
                 new Runnable[]{
@@ -265,7 +254,7 @@ public class MainActivity extends Activity {
     }
 
     // ------------------------------------------------------------------
-    // Редактор (стиль WP-80)
+    // Редактор
     // ------------------------------------------------------------------
 
     private void newFile() {
@@ -279,13 +268,11 @@ public class MainActivity extends Activity {
 
         startPage();
 
-        // Верхній статус: назва файлу + позиція
-        fileLabel = makeText("UNTITLED.TXT", 11, dimColor());
+        fileLabel = makeText("FILE: UNTITLED.TXT    POS: " + cursor, 11, dimColor());
         fileLabel.setBackgroundColor(barColor());
         root.addView(fileLabel, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 24));
 
-        // Робоча область тексту
         scroll = new ScrollView(this);
         scroll.setBackgroundColor(Color.BLACK);
 
@@ -300,7 +287,6 @@ public class MainActivity extends Activity {
         root.addView(scroll, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        // Нижній статус
         statusBar = makeText("", 11, dimColor());
         statusBar.setBackgroundColor(barColor());
         root.addView(statusBar, new LinearLayout.LayoutParams(
@@ -308,14 +294,14 @@ public class MainActivity extends Activity {
 
         addSeparator();
 
-        // Нижній рядок команд (F-клавіші)
         addCommandBar(
-                new String[]{"F1 SAVE", "F2 OPEN", "F3 NEW", "F4 SETUP", "F5 EXIT"},
+                new String[]{"F1 SAVE", "F2 OPEN", "F3 NEW", "F4 EN", "F5 UA", "F6 EXIT"},
                 new Runnable[]{
                         new Runnable() { public void run() { /* save placeholder */ } },
                         new Runnable() { public void run() { /* open placeholder */ } },
                         new Runnable() { public void run() { newFile(); } },
-                        new Runnable() { public void run() { showSettings(); } },
+                        new Runnable() { public void run() { englishLayout = true; refreshDisplay(); } },
+                        new Runnable() { public void run() { englishLayout = false; refreshDisplay(); } },
                         new Runnable() { public void run() { showHome(); } }
                 });
 
@@ -384,30 +370,26 @@ public class MainActivity extends Activity {
 
         int code = event.getKeyCode();
 
-        // F-клавіші
-        if (code == KeyEvent.KEYCODE_F1) {
-            if (screen == SCREEN_HOME) { newFile(); return true; }
-            if (screen == SCREEN_SETTINGS) { showHome(); return true; }
-            if (screen == SCREEN_EDITOR) { /* save placeholder */ return true; }
-        }
-        if (code == KeyEvent.KEYCODE_F2) {
-            if (screen == SCREEN_HOME) { /* open placeholder */ return true; }
-            if (screen == SCREEN_EDITOR) { /* open placeholder */ return true; }
-        }
-        if (code == KeyEvent.KEYCODE_F3) {
-            if (screen == SCREEN_HOME) { showSettings(); return true; }
-            if (screen == SCREEN_EDITOR) { newFile(); return true; }
-        }
-        if (code == KeyEvent.KEYCODE_F4) {
-            if (screen == SCREEN_HOME) { finish(); return true; }
-            if (screen == SCREEN_EDITOR) { showSettings(); return true; }
-        }
-        if (code == KeyEvent.KEYCODE_F5) {
-            if (screen == SCREEN_EDITOR) { showHome(); return true; }
+        if (screen == SCREEN_HOME) {
+            if (code == KeyEvent.KEYCODE_F1) { newFile(); return true; }
+            if (code == KeyEvent.KEYCODE_F2) { return true; }
+            if (code == KeyEvent.KEYCODE_F3) { showSettings(); return true; }
+            if (code == KeyEvent.KEYCODE_F4) { finish(); return true; }
+            return super.dispatchKeyEvent(event);
         }
 
-        if (screen != SCREEN_EDITOR) {
+        if (screen == SCREEN_SETTINGS) {
+            if (code == KeyEvent.KEYCODE_F1) { showHome(); return true; }
             return super.dispatchKeyEvent(event);
+        }
+
+        if (screen == SCREEN_EDITOR) {
+            if (code == KeyEvent.KEYCODE_F1) { return true; }
+            if (code == KeyEvent.KEYCODE_F2) { return true; }
+            if (code == KeyEvent.KEYCODE_F3) { newFile(); return true; }
+            if (code == KeyEvent.KEYCODE_F4) { englishLayout = true; refreshDisplay(); return true; }
+            if (code == KeyEvent.KEYCODE_F5) { englishLayout = false; refreshDisplay(); return true; }
+            if (code == KeyEvent.KEYCODE_F6) { showHome(); return true; }
         }
 
         switch (code) {
