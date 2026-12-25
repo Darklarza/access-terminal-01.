@@ -171,17 +171,25 @@ public class MainActivity extends Activity {
     }
 
     // ------------------------------------------------------------------
-    // Заставка з растровим логотипом (OMNI FM)
+    // Заставка з компасом замість літери O
     // ------------------------------------------------------------------
 
-    private String getRasterLogo() {
+    private String getCompassO() {
         return
-            "  ████████████████  ██╗   ██╗\n" +
-            "  ██    ██    ██    ████╗ ████║\n" +
-            "  ████████    ██    ██╔████╔██║\n" +
-            "  ██          ██    ██║╚██╔╝██║\n" +
-            "  ██          ██    ██║ ╚═╝ ██║\n" +
-            "  ╚═╝          ╚═╝  ╚═╝     ╚═╝\n";
+            "       \\   |   /\n" +
+            "        \\  |  /\n" +
+            "     ----  ☉  ----\n" +
+            "        /  |  \\\n" +
+            "       /   |   \\\n";
+    }
+
+    private String getCompassLogo() {
+        return
+            "       \\   |   /\n" +
+            "        \\  |  /\n" +
+            "    ────── ◈ ──────  M N I\n" +
+            "        /  |  \\\n" +
+            "       /   |   \\\n";
     }
 
     private void showBootScreen() {
@@ -191,15 +199,22 @@ public class MainActivity extends Activity {
 
         bootText = makeText("", 14, primaryColor());
         bootText.setGravity(Gravity.CENTER);
-        bootText.setPadding(0, 20, 0, 0);
+        bootText.setPadding(0, 40, 0, 0);
         root.addView(bootText, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.MATCH_PARENT));
 
+        final String compassBlock =
+            "       \\   |   /\n" +
+            "        \\  |  /\n" +
+            "    ─── ◈ M N I ───\n" +
+            "        /  |  \\\n" +
+            "       /   |   \\\n";
+
         final String[] stages = new String[]{
-                "OMNI OS\nBOOT IN PROGRESS\nSYSTEM DIAGNOSTICS\nMEMORY TEST OK\n",
-                getRasterLogo() + "\n\n        O M N I   O S\n        v1.0  //  BOOTING\n",
-                getRasterLogo() + "\n\n        O M N I   O S\n        v1.0  //  BOOTING\n\n      ACCESS GRANTED\n"
+                "OMNI OS\nBOOT IN PROGRESS\nSYSTEM DIAGNOSTICS...\n",
+                compassBlock + "\n      O M N I   O S\n      v1.0  //  BOOTING\n",
+                compassBlock + "\n      O M N I   O S\n      v1.0  //  BOOTING\n\n    ACCESS GRANTED\n"
         };
 
         for (int i = 0; i < stages.length; i++) {
