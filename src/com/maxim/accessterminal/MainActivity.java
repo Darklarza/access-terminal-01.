@@ -23,8 +23,9 @@ public class MainActivity extends Activity {
     private ScrollView scroll;
     private TextView display;
     private TextView stats;
-    private LinearLayout langBar;
+    private TextView heading;
     private LinearLayout paletteBar;
+    private LinearLayout langBar;
 
     private StringBuilder buffer = new StringBuilder();
     private int cursor = 0;
@@ -33,7 +34,7 @@ public class MainActivity extends Activity {
     private Handler handler = new Handler();
     private File folder;
 
-    // Палітри: 0 = GREEN (P1), 1 = AMBER (P3), 2 = WHITE (P4)
+    // 0 = GREEN (P1), 1 = AMBER (P3), 2 = WHITE (P4)
     private int palette = 0;
 
     @Override
@@ -46,9 +47,8 @@ public class MainActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Color.BLACK);
 
-        TextView heading = new TextView(this);
-        heading.setText("STEP 6 TERMINAL");
-        heading.setTextColor(primaryColor());
+        heading = new TextView(this);
+        heading.setText("STEP 6B TERMINAL");
         heading.setTypeface(Typeface.MONOSPACE);
         heading.setTextSize(18);
         root.addView(heading);
@@ -57,7 +57,6 @@ public class MainActivity extends Activity {
         scroll.setBackgroundColor(Color.BLACK);
 
         display = new TextView(this);
-        display.setTextColor(primaryColor());
         display.setTypeface(Typeface.MONOSPACE);
         display.setTextSize(18);
         display.setBackgroundColor(Color.BLACK);
@@ -67,12 +66,10 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
         stats = new TextView(this);
-        stats.setTextColor(primaryColor());
         stats.setTypeface(Typeface.MONOSPACE);
         stats.setTextSize(12);
         root.addView(stats);
 
-        // Панель кольорів
         paletteBar = new LinearLayout(this);
         root.addView(paletteBar);
 
@@ -80,7 +77,6 @@ public class MainActivity extends Activity {
         addPaletteButton("AMBER", 1);
         addPaletteButton("WHITE", 2);
 
-        // Панель мови
         langBar = new LinearLayout(this);
         root.addView(langBar);
 
@@ -103,7 +99,40 @@ public class MainActivity extends Activity {
         langBar.addView(uaBtn, new LinearLayout.LayoutParams(0, 80, 1f));
 
         setContentView(root);
+        applyColors();
         refreshDisplay();
+    }
+
+    // ------------------------------------------------------------------
+    // Кольори
+    // ------------------------------------------------------------------
+
+    private int primaryColor() {
+        switch (palette) {
+            case 1: return Color.rgb(255, 185, 65);   // AMBER
+            case 2: return Color.rgb(230, 230, 230);  // WHITE
+            default: return Color.rgb(90, 255, 110);  // GREEN
+        }
+    }
+
+    private void applyColors() {
+        int c = primaryColor();
+        if (heading != null) heading.setTextColor(c);
+        if (display != null) display.setTextColor(c);
+        if (stats != null) stats.setTextColor(c);
+
+        applyButtonColors(paletteBar, c);
+        applyButtonColors(langBar, c);
+    }
+
+    private void applyButtonColors(LinearLayout bar, int color) {
+        if (bar == null) return;
+        for (int i = 0; i < bar.getChildCount(); i++) {
+            View v = bar.getChildAt(i);
+            if (v instanceof Button) {
+                ((Button) v).setTextColor(color);
+            }
+        }
     }
 
     private void addPaletteButton(String label, final int index) {
@@ -119,27 +148,24 @@ public class MainActivity extends Activity {
     private Button makeCrtButton(String label) {
         Button b = new Button(this);
         b.setText(label);
-        b.setTextColor(primaryColor());
         b.setTypeface(Typeface.MONOSPACE);
         b.setTextSize(14);
         b.setBackgroundColor(Color.rgb(20, 29, 21));
         b.setPadding(2, 2, 2, 2);
+        b.setTextColor(primaryColor());
         return b;
     }
 
     private void setPalette(int index) {
         palette = index;
         getPreferences(0).edit().putInt("palette", index).commit();
-        recreate();
+        applyColors();
+        refreshDisplay();
     }
 
-    private int primaryColor() {
-        switch (palette) {
-            case 1: return Color.rgb(255, 185, 65);   // AMBER
-            case 2: return Color.rgb(230, 230, 230);  // WHITE
-            default: return Color.rgb(90, 255, 110);  // GREEN
-        }
-    }
+    // ------------------------------------------------------------------
+    // Відображення
+    // ------------------------------------------------------------------
 
     private void refreshDisplay() {
         if (display == null) return;
