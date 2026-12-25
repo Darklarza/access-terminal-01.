@@ -4,7 +4,7 @@ SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/.android/sdk}}"
 BT="$SDK/build-tools/28.0.3"
 JAR="$SDK/platforms/android-28/android.jar"
 mkdir -p build/classes output
-"$BT/aapt" package -f -M AndroidManifest.xml -I "$JAR" -F build/unsigned.apk
+"$BT/aapt" package -f -M AndroidManifest.xml -S res -I "$JAR" -F build/unsigned.apk
 find src -name '*.java' > build/sources.txt
 javac -source 8 -target 8 -encoding UTF-8 -classpath "$JAR" -d build/classes @build/sources.txt
 "$BT/dx" --dex --min-sdk-version=10 --output=build/classes.dex build/classes
