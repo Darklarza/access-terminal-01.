@@ -23,24 +23,32 @@ public class MainActivity extends Activity {
     private ScrollView scroll;
     private TextView display;
     private TextView stats;
+    private LinearLayout langBar;
+    private LinearLayout paletteBar;
+
     private StringBuilder buffer = new StringBuilder();
     private int cursor = 0;
     private boolean englishLayout = true;
+
     private Handler handler = new Handler();
     private File folder;
+
+    // Палітри: 0 = GREEN (P1), 1 = AMBER (P3), 2 = WHITE (P4)
+    private int palette = 0;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         folder = new File(Environment.getExternalStorageDirectory(), "AccessTerminal01");
+        palette = getPreferences(0).getInt("palette", 0);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Color.BLACK);
 
         TextView heading = new TextView(this);
-        heading.setText("STEP 5B TERMINAL");
-        heading.setTextColor(Color.GREEN);
+        heading.setText("STEP 6 TERMINAL");
+        heading.setTextColor(primaryColor());
         heading.setTypeface(Typeface.MONOSPACE);
         heading.setTextSize(18);
         root.addView(heading);
@@ -49,7 +57,7 @@ public class MainActivity extends Activity {
         scroll.setBackgroundColor(Color.BLACK);
 
         display = new TextView(this);
-        display.setTextColor(Color.GREEN);
+        display.setTextColor(primaryColor());
         display.setTypeface(Typeface.MONOSPACE);
         display.setTextSize(18);
         display.setBackgroundColor(Color.BLACK);
@@ -59,16 +67,24 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
         stats = new TextView(this);
-        stats.setTextColor(Color.GREEN);
+        stats.setTextColor(primaryColor());
         stats.setTypeface(Typeface.MONOSPACE);
         stats.setTextSize(12);
         root.addView(stats);
 
-        LinearLayout langBar = new LinearLayout(this);
+        // Панель кольорів
+        paletteBar = new LinearLayout(this);
+        root.addView(paletteBar);
+
+        addPaletteButton("GREEN", 0);
+        addPaletteButton("AMBER", 1);
+        addPaletteButton("WHITE", 2);
+
+        // Панель мови
+        langBar = new LinearLayout(this);
         root.addView(langBar);
 
-        Button enBtn = new Button(this);
-        enBtn.setText("EN");
+        Button enBtn = makeCrtButton("EN");
         enBtn.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 englishLayout = true;
@@ -77,8 +93,7 @@ public class MainActivity extends Activity {
         });
         langBar.addView(enBtn, new LinearLayout.LayoutParams(0, 80, 1f));
 
-        Button uaBtn = new Button(this);
-        uaBtn.setText("UA");
+        Button uaBtn = makeCrtButton("UA");
         uaBtn.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 englishLayout = false;
@@ -89,6 +104,41 @@ public class MainActivity extends Activity {
 
         setContentView(root);
         refreshDisplay();
+    }
+
+    private void addPaletteButton(String label, final int index) {
+        Button b = makeCrtButton(label);
+        b.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                setPalette(index);
+            }
+        });
+        paletteBar.addView(b, new LinearLayout.LayoutParams(0, 60, 1f));
+    }
+
+    private Button makeCrtButton(String label) {
+        Button b = new Button(this);
+        b.setText(label);
+        b.setTextColor(primaryColor());
+        b.setTypeface(Typeface.MONOSPACE);
+        b.setTextSize(14);
+        b.setBackgroundColor(Color.rgb(20, 29, 21));
+        b.setPadding(2, 2, 2, 2);
+        return b;
+    }
+
+    private void setPalette(int index) {
+        palette = index;
+        getPreferences(0).edit().putInt("palette", index).commit();
+        recreate();
+    }
+
+    private int primaryColor() {
+        switch (palette) {
+            case 1: return Color.rgb(255, 185, 65);   // AMBER
+            case 2: return Color.rgb(230, 230, 230);  // WHITE
+            default: return Color.rgb(90, 255, 110);  // GREEN
+        }
     }
 
     private void refreshDisplay() {
@@ -103,9 +153,11 @@ public class MainActivity extends Activity {
         display.setText(before + "█" + after);
 
         if (stats != null) {
+            String pal = palette == 0 ? "GREEN" : palette == 1 ? "AMBER" : "WHITE";
             stats.setText("CHARS: " + buffer.length()
                     + "  CURSOR: " + cursor
-                    + "  LANG: " + (englishLayout ? "EN" : "UA"));
+                    + "  LANG: " + (englishLayout ? "EN" : "UA")
+                    + "  PAL: " + pal);
         }
 
         if (scroll != null) {
@@ -178,9 +230,7 @@ public class MainActivity extends Activity {
 
         int unicode = event.getUnicodeChar();
 
-        if (!englishLayout && unicode >= 'a' && unicode <= 'z') {
-            unicode = latinToCyrillic((char) unicode);
-        } else if (!englishLayout && unicode >= 'A' && unicode <= 'Z') {
+        if (!englishLayout) {
             unicode = latinToCyrillic((char) unicode);
         }
 
@@ -196,11 +246,75 @@ public class MainActivity extends Activity {
     }
 
     private char latinToCyrillic(char c) {
-        String from = "`qwertyuiop[]asdfghjkl;'zxcvbnm,.QWERTYUIOP{}ASDFGHJKL:\"ZXCVBNM<>";
-        String to   = "ёйцукенгшщзхїфівапролджєячсмитьбюЁЙЦУКЕНГШЩЗХЇФІВАПРОЛДЖЄЯЧСМИТЬБЮ";
-        int i = from.indexOf(c);
-        if (i >= 0 && i < to.length()) {
-            return to.charAt(i);
+        switch (c) {
+            case '`': return '\'';
+            case 'q': return 'й';
+            case 'w': return 'ц';
+            case 'e': return 'у';
+            case 'r': return 'к';
+            case 't': return 'е';
+            case 'y': return 'н';
+            case 'u': return 'г';
+            case 'i': return 'ш';
+            case 'o': return 'щ';
+            case 'p': return 'з';
+            case '[': return 'х';
+            case ']': return 'ї';
+            case 'a': return 'ф';
+            case 's': return 'і';
+            case 'd': return 'в';
+            case 'f': return 'а';
+            case 'g': return 'п';
+            case 'h': return 'р';
+            case 'j': return 'о';
+            case 'k': return 'л';
+            case 'l': return 'д';
+            case ';': return 'ж';
+            case '\'': return 'є';
+            case 'z': return 'я';
+            case 'x': return 'ч';
+            case 'c': return 'с';
+            case 'v': return 'м';
+            case 'b': return 'и';
+            case 'n': return 'т';
+            case 'm': return 'ь';
+            case ',': return 'б';
+            case '.': return 'ю';
+            case '/': return '.';
+
+            case 'Q': return 'Й';
+            case 'W': return 'Ц';
+            case 'E': return 'У';
+            case 'R': return 'К';
+            case 'T': return 'Е';
+            case 'Y': return 'Н';
+            case 'U': return 'Г';
+            case 'I': return 'Ш';
+            case 'O': return 'Щ';
+            case 'P': return 'З';
+            case '{': return 'Х';
+            case '}': return 'Ї';
+            case 'A': return 'Ф';
+            case 'S': return 'І';
+            case 'D': return 'В';
+            case 'F': return 'А';
+            case 'G': return 'П';
+            case 'H': return 'Р';
+            case 'J': return 'О';
+            case 'K': return 'Л';
+            case 'L': return 'Д';
+            case ':': return 'Ж';
+            case '"': return 'Є';
+            case 'Z': return 'Я';
+            case 'X': return 'Ч';
+            case 'C': return 'С';
+            case 'V': return 'М';
+            case 'B': return 'И';
+            case 'N': return 'Т';
+            case 'M': return 'Ь';
+            case '<': return 'Б';
+            case '>': return 'Ю';
+            case '?': return ',';
         }
         return c;
     }
