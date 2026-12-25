@@ -39,7 +39,7 @@ public class MainActivity extends Activity {
         root.setBackgroundColor(Color.BLACK);
 
         TextView heading = new TextView(this);
-        heading.setText("STEP 5 TERMINAL");
+        heading.setText("STEP 5A TERMINAL");
         heading.setTextColor(Color.GREEN);
         heading.setTypeface(Typeface.MONOSPACE);
         heading.setTextSize(18);
@@ -147,28 +147,6 @@ public class MainActivity extends Activity {
 
         int code = event.getKeyCode();
 
-        if ((event.isAltPressed() || event.isCtrlPressed())
-                && (code == KeyEvent.KEYCODE_SHIFT_LEFT
-                    || code == KeyEvent.KEYCODE_SHIFT_RIGHT)) {
-            englishLayout = !englishLayout;
-            refreshDisplay();
-            return true;
-        }
-
-        if (event.isCtrlPressed()) {
-            switch (code) {
-                case KeyEvent.KEYCODE_S:
-                    // поки нічого не робимо, тільки перехоплюємо
-                    return true;
-                case KeyEvent.KEYCODE_O:
-                    return true;
-                case KeyEvent.KEYCODE_N:
-                    return true;
-                case KeyEvent.KEYCODE_Q:
-                    return true;
-            }
-        }
-
         switch (code) {
             case KeyEvent.KEYCODE_DPAD_LEFT:
                 if (cursor > 0) cursor--;
@@ -200,13 +178,7 @@ public class MainActivity extends Activity {
 
         int unicode = event.getUnicodeChar();
 
-        if (!englishLayout && unicode >= 'a' && unicode <= 'z') {
-            unicode = latinToCyrillic((char) unicode);
-        } else if (!englishLayout && unicode >= 'A' && unicode <= 'Z') {
-            unicode = latinToCyrillic((char) unicode);
-        }
-
-        if (unicode != 0 && !event.isCtrlPressed() && !event.isAltPressed()) {
+        if (unicode != 0) {
             buffer.insert(cursor, (char) unicode);
             cursor++;
             scheduleAutosave();
@@ -215,16 +187,6 @@ public class MainActivity extends Activity {
         }
 
         return super.dispatchKeyEvent(event);
-    }
-
-    private char latinToCyrillic(char c) {
-        String from = "`qwertyuiop[]asdfghjkl;'zxcvbnm,.QWERTYUIOP{}ASDFGHJKL:\"ZXCVBNM<>";
-        String to   = "ёйцукенгшщзхїфівапролджєячсмитьбюЁЙЦУКЕНГШЩЗХЇФІВАПРОЛДЖЄЯЧСМИТЬБЮ";
-        int i = from.indexOf(c);
-        if (i >= 0 && i < to.length()) {
-            return to.charAt(i);
-        }
-        return c;
     }
 
     private void scheduleAutosave() {
