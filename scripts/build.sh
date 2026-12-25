@@ -10,6 +10,6 @@ javac -source 8 -target 8 -encoding UTF-8 -classpath "$JAR" -d build/classes @bu
 "$BT/dx" --dex --min-sdk-version=10 --output=build/classes.dex build/classes
 (cd build && "$BT/aapt" add unsigned.apk classes.dex)
 "$BT/zipalign" -f 4 build/unsigned.apk build/aligned.apk
-keytool -genkeypair -noprompt -keystore build/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname 'CN=Android Debug,O=AccessTerminal,C=UA'
-"$BT/apksigner" sign --ks build/debug.keystore --ks-pass pass:android --key-pass pass:android --ks-key-alias androiddebugkey --min-sdk-version 10 --v1-signing-enabled true --v2-signing-enabled false --out output/AccessTerminal01.apk build/aligned.apk
-"$BT/apksigner" verify --min-sdk-version 10 --verbose output/AccessTerminal01.apk
+keytool -genkeypair -noprompt -keystore build/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname 'CN=Android Debug,O=OMNI OS,C=UA'
+"$BT/apksigner" sign --ks build/debug.keystore --ks-pass pass:android --key-pass pass:android --ks-key-alias androiddebugkey --min-sdk-version 10 --v1-signing-enabled true --v2-signing-enabled false --out output/OMNI_OS.apk build/aligned.apk
+"$BT/apksigner" verify --min-sdk-version 10 --verbose output/OMNI_OS.apk
