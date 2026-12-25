@@ -8,15 +8,14 @@ import android.graphics.Typeface;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
-import android.text.Editable;
 import android.text.InputType;
-import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -36,14 +35,19 @@ public class MainActivity extends Activity {
 
     private LinearLayout root;
     private LinearLayout toolbar;
-    private EditText edit;
+    private ScrollView scroll;
+    private TextView display;
     private TextView heading;
     private TextView stats;
 
     private String fileName = "UNTITLED.TXT";
     private boolean amber = false;
     private boolean dirty = false;
+    private boolean englishLayout = true; // true = EN, false = UA
     private File folder;
+
+    private final StringBuilder buffer = new StringBuilder();
+    private int cursor = 0;
 
     private final Handler handler = new Handler();
 
@@ -75,17 +79,16 @@ public class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         handler.removeCallbacks(autosaveRunnable);
-        if (edit != null && dirty) {
+        if (display != null && dirty) {
             try {
-                writeFile("AUTOSAVE.TXT", edit.getText().toString());
-            } catch (Exception ignored) {
-            }
+                writeFile("AUTOSAVE.TXT", buffer.toString());
+            } catch (Exception ignored) {}
         }
     }
 
     @Override
     public void onBackPressed() {
-        if (edit != null) {
+        if (display != null) {
             leaveEditor();
         } else {
             showHome();
@@ -125,10 +128,11 @@ public class MainActivity extends Activity {
     private Button makeButton(String label, final Runnable action) {
         Button b = new Button(this);
         b.setText(label);
-        b.setTextSize(14);
+        b.setTextSize(13);
         b.setTextColor(color());
         b.setTypeface(Typeface.MONOSPACE);
         b.setBackgroundColor(Color.rgb(20, 29, 21));
+        b.setPadding(px(2), px(2), px(2), px(2));
         b.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
                 action.run();
@@ -142,9 +146,10 @@ public class MainActivity extends Activity {
     // ------------------------------------------------------------------
 
     private void showHome() {
-        edit = null;
+        display = null;
         stats = null;
         toolbar = null;
+        scroll = null;
 
         startPage("ACCESS TERMINAL 01");
 
@@ -198,64 +203,160 @@ public class MainActivity extends Activity {
     private void newFile() {
         fileName = "UNTITLED.TXT";
         dirty = false;
-        showEditor("");
+        buffer.setLength(0);
+        cursor = 0;
+        showEditor();
     }
 
     // ------------------------------------------------------------------
-    // Редактор (ДІАГНОСТИЧНА ВЕРСІЯ — тільки EditText)
+    // Редактор на TextView
     // ------------------------------------------------------------------
 
-    private void showEditor(String content) {
+    private void showEditor() {
         startPage("EDITOR / " + fileName);
 
-        edit = new EditText(this);
-        edit.setTextColor(color());
-        edit.setTypeface(Typeface.MONOSPACE);
-        edit.setTextSize(18);
-        edit.setBackgroundColor(Color.rgb(3, 8, 5));
-        edit.setGravity(Gravity.TOP | Gravity.LEFT);
-        edit.setText(content);
+        scroll = new ScrollView(this);
+        scroll.setBackgroundColor(Color.rgb(3, 8, 5));
+        scroll.setFillViewport(true);
 
-        root.addView(edit, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+        display = new TextView(this);
+        display.setTextColor(color());
+        display.setTypeface(Typeface.MONOSPACE);
+        display.setTextSize(18);
+        display.setBackgroundColor(Color.rgb(3, 8, 5));
+        display.setGravity(Gravity.TOP | Gravity.LEFT);
+        display.setPadding(px(4), px(4), px(4), px(4));
+        display.setFocusable(true);
+        display.setFocusableInTouchMode(true);
+
+        scroll.addView(display, new ScrollView.LayoutParams(
+                ScrollView.LayoutParams.MATCH_PARENT,
+                ScrollView.LayoutParams.WRAP_CONTENT));
+
+        root.addView(scroll, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                0,
+                1f));
 
         stats = makeText("", 12);
         root.addView(stats);
+
+        // Верхня панель кнопок
+        toolbar = new LinearLayout(this);
+        root.addView(toolbar);
+
+        addToolbarButton("SAVE", new Runnable() {
+            public void run() { saveAsDialog(); }
+        });
+
+        addToolbarButton("OPEN", new Runnable() {
+            public void run() { openFileDialog(); }
+        });
+
+        addToolbarButton("NEW", new Runnable() {
+            public void run() { confirmDiscard(new Runnable() {
+                public void run() { newFile(); }
+            }); }
+        });
+
+        addToolbarButton("EXIT", new Runnable() {
+            public void run() { leaveEditor(); }
+        });
+
+        // Панель мови
+        LinearLayout langBar = new LinearLayout(this);
+        root.addView(langBar);
+
+        Button enBtn = makeButton("EN", new Runnable() {
+            public void run() {
+                englishLayout = true;
+                updateLangButtons();
+            }
+        });
+        langBar.addView(enBtn, new LinearLayout.LayoutParams(0, px(45), 1f));
+
+        Button uaBtn = makeButton("UA", new Runnable() {
+            public void run() {
+                englishLayout = false;
+                updateLangButtons();
+            }
+        });
+        langBar.addView(uaBtn, new LinearLayout.LayoutParams(0, px(45), 1f));
+
+        display.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                display.requestFocus();
+            }
+        });
+
+        refreshDisplay();
+        display.requestFocus();
     }
 
-    // ------------------------------------------------------------------
-    // Решта методів (потрібні для компіляції; у діагностичній версії
-    // вони не викликаються з редактора, але хай будуть)
-    // ------------------------------------------------------------------
+    private void updateLangButtons() {
+        // Просто перемальовуємо текст, щоб було видно активну мову
+        refreshDisplay();
+    }
 
     private void addToolbarButton(String label, Runnable action) {
         toolbar.addView(makeButton(label, action),
                 new LinearLayout.LayoutParams(0, px(49), 1f));
     }
 
-    private void updateCounts() {
-        if (edit == null || stats == null) return;
-        CharSequence seq = edit.getText();
-        if (seq == null) return;
-        int len = seq.length();
+    // ------------------------------------------------------------------
+    // Відображення тексту з курсором
+    // ------------------------------------------------------------------
+
+    private void refreshDisplay() {
+        if (display == null) return;
+
+        String text = buffer.toString();
+        int c = Math.max(0, Math.min(cursor, text.length()));
+
+        String before = text.substring(0, c);
+        String after = text.substring(c);
+
+        String cursorChar = "█";
+        String shown = before + cursorChar + after;
+
+        display.setText(shown);
+
+        String lang = englishLayout ? "EN" : "UA";
+        String text2 = buffer.toString();
+        int len = text2.length();
         int words = 0;
         boolean inWord = false;
         for (int i = 0; i < len; i++) {
-            char c = seq.charAt(i);
-            if (Character.isWhitespace(c)) {
+            char ch = text2.charAt(i);
+            if (Character.isWhitespace(ch)) {
                 inWord = false;
             } else if (!inWord) {
                 inWord = true;
                 words++;
             }
         }
-        stats.setText("CHARS: " + len + "  WORDS: " + words + (dirty ? "  *" : ""));
+        stats.setText("CHARS: " + len + "  WORDS: " + words
+                + "  LANG: " + lang + (dirty ? "  *" : ""));
+
+        handler.post(new Runnable() {
+            public void run() {
+                if (scroll != null && display != null && display.getLayout() != null) {
+                    int line = display.getLayout().getLineForOffset(cursor);
+                    int y = display.getLayout().getLineTop(line);
+                    scroll.scrollTo(0, Math.max(0, y - px(40)));
+                }
+            }
+        });
     }
+
+    // ------------------------------------------------------------------
+    // Автозбереження
+    // ------------------------------------------------------------------
 
     private final Runnable autosaveRunnable = new Runnable() {
         public void run() {
-            if (edit == null || !dirty) return;
-            final String text = edit.getText().toString();
+            if (display == null || !dirty) return;
+            final String text = buffer.toString();
             new Thread(new Runnable() {
                 public void run() {
                     try {
@@ -265,6 +366,10 @@ public class MainActivity extends Activity {
             }).start();
         }
     };
+
+    // ------------------------------------------------------------------
+    // Файлові операції
+    // ------------------------------------------------------------------
 
     private void ensureFolder() throws IOException {
         if (!folder.exists() && !folder.mkdirs()) {
@@ -305,12 +410,17 @@ public class MainActivity extends Activity {
         return sb.toString();
     }
 
+    // ------------------------------------------------------------------
+    // Діалоги
+    // ------------------------------------------------------------------
+
     private void saveAsDialog() {
-        if (edit == null) return;
+        if (display == null) return;
         final EditText nameField = new EditText(this);
         nameField.setSingleLine(true);
         nameField.setText(fileName);
         nameField.setTypeface(Typeface.MONOSPACE);
+
         new AlertDialog.Builder(this)
                 .setTitle("SAVE TXT")
                 .setView(nameField)
@@ -318,11 +428,11 @@ public class MainActivity extends Activity {
                     public void onClick(DialogInterface d, int which) {
                         String safeName = sanitize(nameField.getText().toString());
                         try {
-                            writeFile(safeName, edit.getText().toString());
+                            writeFile(safeName, buffer.toString());
                             fileName = safeName;
                             dirty = false;
                             heading.setText("EDITOR / " + safeName);
-                            updateCounts();
+                            refreshDisplay();
                             Toast.makeText(MainActivity.this, "SAVED",
                                     Toast.LENGTH_SHORT).show();
                         } catch (Exception e) {
@@ -373,7 +483,10 @@ public class MainActivity extends Activity {
                                     String content = readFile(chosen);
                                     fileName = chosen;
                                     dirty = false;
-                                    showEditor(content);
+                                    buffer.setLength(0);
+                                    buffer.append(content);
+                                    cursor = buffer.length();
+                                    showEditor();
                                 } catch (Exception e) {
                                     showError(e);
                                 }
@@ -396,9 +509,9 @@ public class MainActivity extends Activity {
                 .setPositiveButton("CONTINUE", new DialogInterface.OnClickListener() {
                     public void onClick(DialogInterface d, int which) {
                         handler.removeCallbacks(autosaveRunnable);
-                        if (edit != null) {
+                        if (display != null) {
                             try {
-                                writeFile("AUTOSAVE.TXT", edit.getText().toString());
+                                writeFile("AUTOSAVE.TXT", buffer.toString());
                             } catch (Exception ignored) {}
                         }
                         next.run();
@@ -422,21 +535,38 @@ public class MainActivity extends Activity {
                 .show();
     }
 
+    // ------------------------------------------------------------------
+    // Обробка клавіатури
+    // ------------------------------------------------------------------
+
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
-        if (event.getAction() == KeyEvent.ACTION_DOWN && event.isCtrlPressed()) {
-            switch (event.getKeyCode()) {
+        if (event.getAction() != KeyEvent.ACTION_DOWN) {
+            return super.dispatchKeyEvent(event);
+        }
+
+        int code = event.getKeyCode();
+
+        // Перемикання мови Alt+Shift або Ctrl+Shift
+        if ((event.isAltPressed() || event.isCtrlPressed())
+                && (code == KeyEvent.KEYCODE_SHIFT_LEFT
+                    || code == KeyEvent.KEYCODE_SHIFT_RIGHT)) {
+            englishLayout = !englishLayout;
+            refreshDisplay();
+            return true;
+        }
+
+        // Ctrl-комбінації
+        if (event.isCtrlPressed()) {
+            switch (code) {
                 case KeyEvent.KEYCODE_S:
-                    if (edit != null) {
-                        saveAsDialog();
-                        return true;
-                    }
+                    if (display != null) { saveAsDialog(); return true; }
                     break;
                 case KeyEvent.KEYCODE_O:
                     openFileDialog();
                     return true;
                 case KeyEvent.KEYCODE_N:
-                    if (edit != null) {
+                    if (display != null) {
                         confirmDiscard(new Runnable() {
                             public void run() { newFile(); }
                         });
@@ -444,8 +574,150 @@ public class MainActivity extends Activity {
                         newFile();
                     }
                     return true;
+                case KeyEvent.KEYCODE_Q:
+                    if (display != null) { leaveEditor(); return true; }
+                    break;
             }
         }
+
+        if (display == null) {
+            return super.dispatchKeyEvent(event);
+        }
+
+        switch (code) {
+            case KeyEvent.KEYCODE_DPAD_LEFT:
+                if (cursor > 0) cursor--;
+                refreshDisplay();
+                return true;
+
+            case KeyEvent.KEYCODE_DPAD_RIGHT:
+                if (cursor < buffer.length()) cursor++;
+                refreshDisplay();
+                return true;
+
+            case KeyEvent.KEYCODE_DPAD_UP: {
+                int lineStart = findLineStart(cursor);
+                if (lineStart == 0) return true;
+                int prevLineStart = findLineStart(lineStart - 1);
+                int col = cursor - lineStart;
+                int prevLen = lineStart - 1 - prevLineStart;
+                cursor = prevLineStart + Math.min(col, prevLen);
+                refreshDisplay();
+                return true;
+            }
+
+            case KeyEvent.KEYCODE_DPAD_DOWN: {
+                int lineStart = findLineStart(cursor);
+                int lineEnd = findLineEnd(cursor);
+                if (lineEnd >= buffer.length()) return true;
+                int nextLineStart = lineEnd + 1;
+                int col = cursor - lineStart;
+                int nextLineEnd = findLineEnd(nextLineStart);
+                int nextLen = nextLineEnd - nextLineStart;
+                cursor = nextLineStart + Math.min(col, nextLen);
+                refreshDisplay();
+                return true;
+            }
+
+            case KeyEvent.KEYCODE_MOVE_HOME:
+                cursor = findLineStart(cursor);
+                refreshDisplay();
+                return true;
+
+            case KeyEvent.KEYCODE_MOVE_END:
+                cursor = findLineEnd(cursor);
+                refreshDisplay();
+                return true;
+
+            case KeyEvent.KEYCODE_DEL:
+                if (cursor > 0) {
+                    buffer.deleteCharAt(cursor - 1);
+                    cursor--;
+                    dirty = true;
+                    scheduleAutosave();
+                    refreshDisplay();
+                }
+                return true;
+
+            case KeyEvent.KEYCODE_FORWARD_DEL:
+                if (cursor < buffer.length()) {
+                    buffer.deleteCharAt(cursor);
+                    dirty = true;
+                    scheduleAutosave();
+                    refreshDisplay();
+                }
+                return true;
+
+            case KeyEvent.KEYCODE_ENTER:
+            case KeyEvent.KEYCODE_NUMPAD_ENTER:
+                buffer.insert(cursor, '\n');
+                cursor++;
+                dirty = true;
+                scheduleAutosave();
+                refreshDisplay();
+                return true;
+
+            case KeyEvent.KEYCODE_TAB:
+                buffer.insert(cursor, "    ");
+                cursor += 4;
+                dirty = true;
+                scheduleAutosave();
+                refreshDisplay();
+                return true;
+
+            case KeyEvent.KEYCODE_ESCAPE:
+                leaveEditor();
+                return true;
+        }
+
+        // Друковані символи
+        int unicode = event.getUnicodeChar();
+
+        // Якщо увімкнено українську розкладку — конвертуємо латинські
+        // символи у відповідні кириличні (стандартна розкладка ЙЦУКЕН)
+        if (!englishLayout && unicode >= 'a' && unicode <= 'z') {
+            unicode = latinToCyrillic((char) unicode);
+        } else if (!englishLayout && unicode >= 'A' && unicode <= 'Z') {
+            unicode = latinToCyrillic((char) unicode);
+        }
+
+        if (unicode != 0 && !event.isCtrlPressed() && !event.isAltPressed()) {
+            buffer.insert(cursor, (char) unicode);
+            cursor++;
+            dirty = true;
+            scheduleAutosave();
+            refreshDisplay();
+            return true;
+        }
+
         return super.dispatchKeyEvent(event);
+    }
+
+    // Перетворення латинської розкладки на кириличну (ЙЦУКЕН)
+    private char latinToCyrillic(char c) {
+        String from = "`qwertyuiop[]asdfghjkl;'zxcvbnm,.QWERTYUIOP{}ASDFGHJKL:\"ZXCVBNM<>";
+        String to   = "ёйцукенгшщзхїфівапролджєячсмитьбюЁЙЦУКЕНГШЩЗХЇФІВАПРОЛДЖЄЯЧСМИТЬБЮ";
+        int i = from.indexOf(c);
+        if (i >= 0 && i < to.length()) {
+            return to.charAt(i);
+        }
+        return c;
+    }
+
+    private void scheduleAutosave() {
+        handler.removeCallbacks(autosaveRunnable);
+        handler.postDelayed(autosaveRunnable, 2000);
+    }
+
+    private int findLineStart(int pos) {
+        int i = Math.min(pos, buffer.length());
+        while (i > 0 && buffer.charAt(i - 1) != '\n') i--;
+        return i;
+    }
+
+    private int findLineEnd(int pos) {
+        int i = Math.max(0, Math.min(pos, buffer.length()));
+        while (i < buffer.length() && buffer.charAt(i) != '\n') i++;
+        return i;
     }
 }
