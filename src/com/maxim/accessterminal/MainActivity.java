@@ -8,7 +8,7 @@ import android.graphics.Typeface;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
-import android.text.InputType;
+import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.widget.Button;
@@ -38,6 +38,9 @@ public class MainActivity extends Activity {
     private TextView statusBar;
     private TextView fileLabel;
     private TextView heading;
+    private TextView bootText;
+    private TextView desktopIcon;
+    private TextView desktopInfo;
 
     private StringBuilder buffer = new StringBuilder();
     private int cursor = 0;
@@ -50,6 +53,7 @@ public class MainActivity extends Activity {
     private int palette = 0;
 
     private int screen = 0;
+    private static final int SCREEN_BOOT = -1;
     private static final int SCREEN_HOME = 0;
     private static final int SCREEN_EDITOR = 1;
     private static final int SCREEN_SETTINGS = 2;
@@ -59,7 +63,7 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         folder = new File(Environment.getExternalStorageDirectory(), "AccessTerminal01");
         palette = getPreferences(0).getInt("palette", 0);
-        showHome();
+        showBootScreen();
     }
 
     @Override
@@ -73,6 +77,7 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (screen == SCREEN_BOOT) return;
         if (screen == SCREEN_EDITOR || screen == SCREEN_SETTINGS) {
             showHome();
         } else {
@@ -166,7 +171,69 @@ public class MainActivity extends Activity {
     }
 
     // ------------------------------------------------------------------
-    // Головний екран
+    // Заставка з растровим логотипом (OMNI FM)
+    // ------------------------------------------------------------------
+
+    private String getLogoArt() {
+        return
+            "  ████████╗███╗   ███╗\n" +
+            "  ██╔═════╝████╗ ████║\n" +
+            "  █████╗   ██╔████╔██║\n" +
+            "  ██╔══╝   ██║╚██╔╝██║\n" +
+            "  ██║      ██║ ╚═╝ ██║\n" +
+            "  ╚═╝      ╚═╝     ╚═╝\n";
+    }
+
+    private String getRasterLogo() {
+        // Компактний растровий варіант у стилі горизонтальних смуг зі скріншота
+        return
+            "  ████████████████  ██╗   ██╗\n" +
+            "  ██    ██    ██    ████╗ ████║\n" +
+            "  ████████    ██    ██╔████╔██║\n" +
+            "  ██          ██    ██║╚██╔╝██║\n" +
+            "  ██          ██    ██║ ╚═╝ ██║\n" +
+            "  ╚═╝          ╚═╝  ╚═╝     ╚═╝\n";
+    }
+
+    private void showBootScreen() {
+        screen = SCREEN_BOOT;
+
+        startPage();
+
+        bootText = makeText("", 14, primaryColor());
+        bootText.setGravity(Gravity.CENTER);
+        bootText.setPadding(0, 20, 0, 0);
+        root.addView(bootText, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.MATCH_PARENT));
+
+        // Етапи заставки: спочатку статус, потім логотип, потім назва
+        final String[] stages = new String[]{
+                "OMNI OS\nBOOT IN PROGRESS\nSYSTEM DIAGNOSTICS\nMEMORY TEST OK\n",
+                getRasterLogo() + "\n\n        O M N I   O S\n        v1.0  //  BOOTING\n",
+                getRasterLogo() + "\n\n        O M N I   O S\n        v1.0  //  BOOTING\n\n      ACCESS GRANTED\n"
+        };
+
+        for (int i = 0; i < stages.length; i++) {
+            final String s = stages[i];
+            handler.postDelayed(new Runnable() {
+                public void run() {
+                    if (bootText != null) bootText.setText(s);
+                }
+            }, i * 700);
+        }
+
+        handler.postDelayed(new Runnable() {
+            public void run() {
+                if (screen == SCREEN_BOOT) {
+                    showHome();
+                }
+            }
+        }, 2800);
+    }
+
+    // ------------------------------------------------------------------
+    // Робочий стіл (Desktop)
     // ------------------------------------------------------------------
 
     private void showHome() {
@@ -175,26 +242,63 @@ public class MainActivity extends Activity {
         display = null;
         statusBar = null;
         fileLabel = null;
+        bootText = null;
+        desktopIcon = null;
+        desktopInfo = null;
 
         startPage();
 
-        addStatusLine("ACCESS TERMINAL 01  //  SYSTEM ONLINE");
+        addStatusLine("OMNI OS  v1.0  //  DESKTOP  //  ONLINE");
 
-        heading = makeText("ACCESS TERMINAL 01", 22, primaryColor());
+        heading = makeText("OMNI OS WORKSPACE", 18, primaryColor());
         root.addView(heading);
 
         addSeparator();
 
-        TextView info = makeText(
-                "\n  LOCAL MODE: ACTIVE\n  ACCESS GRANTED\n\n  SELECT COMMAND",
-                15, primaryColor());
-        root.addView(info, new LinearLayout.LayoutParams(
+        // Головна зона робочого столу
+        LinearLayout desktopArea = new LinearLayout(this);
+        desktopArea.setOrientation(LinearLayout.HORIZONTAL);
+        desktopArea.setPadding(16, 24, 16, 24);
+
+        // Іконка tXt (листок паперу з трьома рисками)
+        desktopIcon = new TextView(this);
+        desktopIcon.setText(
+                "  ┌──────────┐\n" +
+                "  │  tXt     │\n" +
+                "  │  ─────── │\n" +
+                "  │  ─────── │\n" +
+                "  │  ─────── │\n" +
+                "  └──────────┘\n" +
+                "   WORD PROCESSOR"
+        );
+        desktopIcon.setTextColor(primaryColor());
+        desktopIcon.setTypeface(Typeface.MONOSPACE);
+        desktopIcon.setTextSize(13);
+        desktopIcon.setPadding(12, 12, 12, 12);
+        desktopIcon.setBackgroundColor(barColor());
+        desktopIcon.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                newFile();
+            }
+        });
+        desktopArea.addView(desktopIcon);
+
+        // Пояснення праворуч
+        desktopInfo = makeText(
+                "\n\n  SELECTED:\n  tXt WORD PROCESSOR\n\n" +
+                "  [ENTER] / [CLICK] TO OPEN\n" +
+                "  [F2] OPEN EXISTING FILE\n" +
+                "  [F3] SYSTEM SETUP\n",
+                12, dimColor());
+        desktopArea.addView(desktopInfo);
+
+        root.addView(desktopArea, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
         addSeparator();
 
         addCommandBar(
-                new String[]{"F1 NEW", "F2 OPEN", "F3 SETUP", "F4 EXIT"},
+                new String[]{"F1 OPEN tXt", "F2 OPEN FILE", "F3 SETUP", "F4 EXIT"},
                 new Runnable[]{
                         new Runnable() { public void run() { newFile(); } },
                         new Runnable() { public void run() { openFileDialog(); } },
@@ -212,7 +316,7 @@ public class MainActivity extends Activity {
 
         startPage();
 
-        addStatusLine("ACCESS TERMINAL 01  //  SYSTEM CONFIGURATION");
+        addStatusLine("OMNI OS  //  SYSTEM CONFIGURATION");
 
         heading = makeText("SETUP", 22, primaryColor());
         root.addView(heading);
@@ -259,14 +363,14 @@ public class MainActivity extends Activity {
         if (screen == SCREEN_SETTINGS) {
             showSettings();
         } else if (screen == SCREEN_EDITOR) {
-            showEditor();
+            refreshDisplay();
         } else {
             showHome();
         }
     }
 
     // ------------------------------------------------------------------
-    // Редактор
+    // Редактор (tXt)
     // ------------------------------------------------------------------
 
     private void newFile() {
@@ -281,7 +385,7 @@ public class MainActivity extends Activity {
 
         startPage();
 
-        fileLabel = makeText("FILE: " + fileName + "    POS: " + cursor, 11, dimColor());
+        fileLabel = makeText("tXt // FILE: " + fileName + "    POS: " + cursor, 11, dimColor());
         fileLabel.setBackgroundColor(barColor());
         root.addView(fileLabel, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 24));
@@ -333,7 +437,7 @@ public class MainActivity extends Activity {
         display.setText(before + "█" + after);
 
         if (fileLabel != null) {
-            fileLabel.setText("FILE: " + fileName + "    POS: " + cursor);
+            fileLabel.setText("tXt // FILE: " + fileName + "    POS: " + cursor);
         }
 
         if (statusBar != null) {
@@ -514,10 +618,17 @@ public class MainActivity extends Activity {
             return super.dispatchKeyEvent(event);
         }
 
+        if (screen == SCREEN_BOOT) {
+            return true;
+        }
+
         int code = event.getKeyCode();
 
         if (screen == SCREEN_HOME) {
-            if (code == KeyEvent.KEYCODE_F1) { newFile(); return true; }
+            if (code == KeyEvent.KEYCODE_F1 || code == KeyEvent.KEYCODE_ENTER) {
+                newFile();
+                return true;
+            }
             if (code == KeyEvent.KEYCODE_F2) { openFileDialog(); return true; }
             if (code == KeyEvent.KEYCODE_F3) { showSettings(); return true; }
             if (code == KeyEvent.KEYCODE_F4) { finish(); return true; }
