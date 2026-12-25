@@ -230,7 +230,7 @@ public class MainActivity extends Activity {
                     float tipX = (float) (cx + Math.cos(angle) * longLen);
                     float tipY = (float) (cy + Math.sin(angle) * longLen);
 
-                    float baseAngle1 = angle + Math.PI / 2;
+                    float baseAngle1 = (float) (angle + Math.PI / 2);
                     float baseX1 = (float) (cx + Math.cos(baseAngle1) * halfWidth);
                     float baseY1 = (float) (cy + Math.sin(baseAngle1) * halfWidth);
 
@@ -268,7 +268,7 @@ public class MainActivity extends Activity {
                     float tipX = (float) (cx + Math.cos(angle) * outer);
                     float tipY = (float) (cy + Math.sin(angle) * outer);
 
-                    float ba = angle + Math.PI / 2;
+                    float ba = (float) (angle + Math.PI / 2);
                     float b1x = (float) (cx + Math.cos(angle) * base + Math.cos(ba) * halfW);
                     float b1y = (float) (cy + Math.sin(angle) * base + Math.sin(ba) * halfW);
                     float b2x = (float) (cx + Math.cos(angle) * base - Math.cos(ba) * halfW);
